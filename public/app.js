@@ -6,6 +6,7 @@
   const MAP_CACHE = 'pev-map-v1';
   const HIDDEN_KEY = 'pev-hidden-v1';
   const MAU = [83.56, 25.94];
+  const isWide = () => window.innerWidth >= 800;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -23,9 +24,9 @@
     return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((Math.atan2(y, x) / p + 360) % 360) / 45) % 8];
   }
   const fmtKm = (d) => d < 1 ? Math.round(d * 1000) + ' m' : d < 10 ? d.toFixed(1) + ' km' : Math.round(d) + ' km';
-  const kind = (c) => c.inactive ? 'inactive' : c.current === 'DC' ? 'dc' : ((c.kw && c.kw < 20) || c.current === 'AC' || (c.notes || []).some((n) => n.startsWith('Not CCS2'))) ? 'ac' : 'unknown';
-  const COLORS = { dc: '#0b7a4d', ac: '#7c3aed', unknown: '#6b7280', inactive: '#c4c4c4' };
-  const LABEL = { dc: 'Car DC fast (CCS2)', ac: 'Slow / 2-wheeler / non-CCS2', unknown: 'Type not listed', inactive: 'Reported inactive' };
+  const kind = (c) => c.inactive ? 'inactive' : 'dc';
+  const COLORS = { dc: '#0b7a4d', inactive: '#c4c4c4' };
+  const LABEL = { dc: 'Car DC fast', inactive: 'Reported inactive' };
   function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms || 2600);
   }
@@ -72,7 +73,8 @@
       layers: basemaps.layers('protomaps', basemaps.namedFlavor('light'), { lang: 'en' })
     };
     map = new maplibregl.Map({
-      container: 'map', style, bounds: [[80.6, 25.3], [86.5, 26.6]], fitBoundsOptions: { padding: window.innerWidth >= 800 ? { top: 70, bottom: 20, left: 400, right: 20 } : { top: 70, bottom: 200, left: 2, right: 2 } }, // centred on Mau, Lucknow..Patna minZoom: 5.5, maxZoom: 17,
+      container: 'map', style, ...(isWide() ? { bounds: [[80.6, 25.3], [86.5, 26.6]] } : { center: MAU, zoom: 7.3 }), fitBoundsOptions: { padding: isWide() ? { top: 70, bottom: 20, left: 400, right: 20 } : { top: 70, bottom: 200, left: 2, right: 2 } }, // centred on Mau, Lucknow..Patna
+      minZoom: 5.5, maxZoom: 17,
       maxBounds: [[76.5, 20.5], [90.5, 31.5]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false
     });
     map.touchZoomRotate.disableRotation();
@@ -107,7 +109,7 @@
       id: 'chargers', type: 'circle', source: 'chargers',
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, 6.5, 14, 9],
-        'circle-color': ['match', ['get', 'k'], 'dc', COLORS.dc, 'ac', COLORS.ac, 'inactive', COLORS.inactive, COLORS.unknown],
+        'circle-color': ['match', ['get', 'k'], 'inactive', COLORS.inactive, COLORS.dc],
         'circle-stroke-color': '#fff', 'circle-stroke-width': 1.6
       }
     });
@@ -137,12 +139,18 @@
   let popup;
   function openCharger(id, fly) {
     const c = state.byId[id]; if (!c) return;
-    if (fly) map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), 14.5), speed: 1.6 });
+    if (fly) {
+      // centre the marker in the visible map area (cameraForBounds keeps the padding even if zoom is clamped)
+      const z = Math.max(map.getZoom(), 14.5);
+      const cam = map.cameraForBounds([[c.lon, c.lat], [c.lon, c.lat]], { padding: viewPad(0), maxZoom: z });
+      map.flyTo({ center: cam ? cam.center : [c.lon, c.lat], zoom: z, speed: 1.6 });
+    }
     const k = kind(c);
     const d = state.me ? fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) + ' straight-line from you' : '';
     const html = '<div class="pop"><h3>' + esc(c.name) + '</h3>' +
       '<div class="meta"><span class="badge" style="background:' + COLORS[k] + '">' + LABEL[k] + '</span>' + esc(c.operator || '') + '</div>' +
       (specLine(c) ? '<div class="kv">⚡ ' + esc(specLine(c)) + '</div>' : '') +
+      (c.type_note ? '<div class="kv muted">' + esc(c.type_note) + '</div>' : '') +
       (c.address ? '<div class="kv">📍 ' + esc(c.address) + '</div>' : (c.city ? '<div class="kv">📍 ' + esc(c.city) + '</div>' : '')) +
       (c.hours ? '<div class="kv">🕒 ' + esc(c.hours) + '</div>' : '') +
       (c.phone ? '<div class="kv">📞 <a href="tel:' + esc(c.phone.replace(/\s/g, '')) + '">' + esc(c.phone) + '</a></div>' : '') +
@@ -153,7 +161,31 @@
     if (popup) popup.remove();
     popup = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat([c.lon, c.lat]).setHTML(html).addTo(map);
     const b = popup.getElement().querySelector('[data-hide]');
-    b.addEventListener('click', () => { setHidden(c.id, true); popup.remove(); toast('Hidden. Restore it in ☰ Manage.'); });
+    b.addEventListener('click', () => { setHidden(c.id, true); popup.remove(); toast('Hidden. Restore it in ⚙ Manage.'); });
+  }
+
+  // ---------- sheet (nearby list) collapse / expand ----------
+  const isCollapsed = () => $('#sheet').classList.contains('collapsed');
+  function setSheet(expanded) {
+    const s = $('#sheet');
+    s.classList.toggle('collapsed', !expanded);
+    document.body.classList.toggle('sheet-open', expanded && !isWide());
+    $('#sheet-toggle').setAttribute('aria-expanded', String(expanded));
+    $('#sheet-toggle').textContent = expanded ? 'Hide ⌄' : 'List ⌃';
+    $('#sheet-handle').setAttribute('aria-expanded', String(expanded));
+    layoutChrome();
+  }
+  // Floating buttons follow the real sheet height (measured, so no guessing).
+  function layoutChrome() {
+    const h = Math.round($('#sheet').getBoundingClientRect().height);
+    document.documentElement.style.setProperty('--sheet-h', h + 'px');
+  }
+  function sheetHeight() { return Math.round($('#sheet').getBoundingClientRect().height); }
+  // Padding that keeps content clear of the top bar, the floating buttons and the bottom sheet.
+  function viewPad(extra) {
+    const e = extra || 0;
+    if (isWide()) return { top: 90 + e, bottom: 60 + e, left: 420 + e, right: 80 + e };
+    return { top: 120 + e, bottom: sheetHeight() + 30 + e, left: 44 + e, right: 92 + e };
   }
 
   // ---------- nearest + list ----------
@@ -196,6 +228,21 @@
   }
 
   // ---------- geolocation ----------
+  let pendingList = false;
+  function fitMeAndNearest(duration) {
+    if (!state.me) return;
+    const { lat, lon } = state.me;
+    const n = state.nearest && state.byId[state.nearest.id];
+    if (n && state.nearest.d < 80) {
+      const b = new maplibregl.LngLatBounds([lon, lat], [lon, lat]); b.extend([n.lon, n.lat]);
+      // cameraForBounds keeps the padding even when maxZoom clamps the zoom
+      const cam = map.cameraForBounds(b, { padding: viewPad(24), maxZoom: 15 });
+      map.easeTo({ center: cam.center, zoom: cam.zoom, duration });
+    } else {
+      map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 13), padding: viewPad(0), duration });
+    }
+  }
+
   let watchId = null, firstFix = true;
   function onPos(p) {
     const { latitude: lat, longitude: lon, accuracy } = p.coords;
@@ -205,18 +252,14 @@
     computeNearest(); renderNearby();
     if (firstFix) {
       firstFix = false;
-      $('#sheet').classList.remove('collapsed'); document.body.classList.add('sheet-open');
-      const wide = window.innerWidth >= 800;
-      const pad = wide ? { top: 90, bottom: 60, left: 420, right: 80 } : { top: 110, bottom: Math.round(window.innerHeight * 0.58) + 40, left: 50, right: 110 };
-      const n = state.nearest && state.byId[state.nearest.id];
-      if (n && state.nearest.d < 80) {
-        const b = new maplibregl.LngLatBounds([lon, lat], [lon, lat]); b.extend([n.lon, n.lat]);
-        map.fitBounds(b, { padding: pad, maxZoom: 15, duration: 1200 });
-      } else map.flyTo({ center: [lon, lat], zoom: 13, padding: pad });
+      setSheet(false); // keep the map visible: compact bar with just the NEAREST card
+      fitMeAndNearest(1200);
+      if (pendingList) { pendingList = false; setSheet(true); }
     }
   }
   function locate() {
-    if (state.me && !firstFix) { map.flyTo({ center: [state.me.lon, state.me.lat], zoom: Math.max(map.getZoom(), 13) }); return; }
+    if (state.me && !firstFix) { setSheet(false); fitMeAndNearest(900); return; }
+    if (watchId != null) { toast('Getting your location…'); return; }
     if (!('geolocation' in navigator)) { toast('Location is not available on this device'); return; }
     $('#btn-locate').classList.add('active');
     navigator.geolocation.getCurrentPosition(onPos, (e) => {
@@ -319,9 +362,28 @@
     $('#show-all').addEventListener('click', () => { filtered().forEach((c) => state.hidden.delete(c.id)); saveHidden(); refreshMapData(); renderManage(); });
     $('#hide-all').addEventListener('click', () => { filtered().forEach((c) => state.hidden.add(c.id)); saveHidden(); refreshMapData(); renderManage(); });
     $('#reset-default').addEventListener('click', () => { localStorage.removeItem(HIDDEN_KEY); state.hidden = loadHidden(); refreshMapData(); renderManage(); });
-    $('#sheet-handle').addEventListener('click', () => { const s = $('#sheet'); s.classList.toggle('collapsed'); document.body.classList.toggle('sheet-open', !s.classList.contains('collapsed')); });
-    $('#nearby-list').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) openCharger(li.dataset.id, true); });
-    $('#nearest-card').addEventListener('click', () => { const id = $('#nearest-card').dataset.id; if (id) openCharger(id, true); });
+    const toggleSheet = () => setSheet(isCollapsed());
+    $('#sheet-handle').addEventListener('click', toggleSheet);
+    $('#sheet-toggle').addEventListener('click', toggleSheet);
+    // swipe up on the handle/card expands, swipe down collapses (touch)
+    let ty = null;
+    const sw = $('#sheet');
+    sw.addEventListener('touchstart', (e) => { ty = e.target.closest('#nearby-list') ? null : e.touches[0].clientY; }, { passive: true });
+    sw.addEventListener('touchend', (e) => {
+      if (ty == null) return;
+      const dy = e.changedTouches[0].clientY - ty; ty = null;
+      if (dy < -30) setSheet(true); else if (dy > 30) setSheet(false);
+    }, { passive: true });
+    $('#nearby-list').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) { setSheet(false); openCharger(li.dataset.id, true); } });
+    $('#nearest-card').addEventListener('click', () => { const id = $('#nearest-card').dataset.id; if (id) { setSheet(false); openCharger(id, true); } });
+    $('#btn-list').addEventListener('click', () => {
+      if (!state.me && watchId == null) { pendingList = true; locate(); return; }
+      setSheet(true);
+    });
+    if (window.ResizeObserver) new ResizeObserver(layoutChrome).observe($('#sheet'));
+    window.addEventListener('resize', layoutChrome);
+    window.addEventListener('orientationchange', () => setTimeout(layoutChrome, 300));
+    setSheet(false);
   }
 
   async function main() {
@@ -333,13 +395,19 @@
       initMap()
     ]);
     state.mapInfo = info;
-    state.chargers = data.chargers;
+    state.chargers = data.chargers.filter((c) => c.current === 'DC' && !/ather|suzuki|motorcycle/i.test((c.operator || '') + ' ' + c.name)); // DC fast only (defensive; dataset is pre-filtered)
     state.chargers.forEach((c) => (state.byId[c.id] = c));
     state.sorted = [...state.chargers].sort((a, b) => a.name.localeCompare(b.name));
     state.hidden = loadHidden();
     addLayers();
     refreshMapData();
     offlineStatus();
+    // tapping the map collapses the expanded list
+    map.on('click', (e) => {
+      const hit = map.queryRenderedFeatures(e.point, { layers: ['chargers', 'nearest-dot'] }).length;
+      if (!isCollapsed() && !isWide()) setSheet(false);
+      if (!hit && popup) { popup.remove(); popup = null; }
+    });
     state.ready = true;
     document.body.dataset.ready = '1';
   }

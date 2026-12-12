@@ -26,13 +26,17 @@
 
 <div id="fab">
   <button id="btn-locate" class="fab" title="My location" aria-label="Jump to my location">◎</button>
-  <button id="btn-manage" class="fab" title="Manage chargers" aria-label="Manage charger list">☰</button>
+  <button id="btn-list" class="fab" title="Nearby list" aria-label="Show nearby chargers list">≡</button>
+  <button id="btn-manage" class="fab" title="Manage chargers" aria-label="Manage charger list">⚙</button>
 </div>
 
 <section id="sheet" class="collapsed" aria-label="Nearby chargers">
-  <button id="sheet-handle" aria-label="Expand list"><span></span></button>
+  <div class="sheet-top">
+    <button id="sheet-handle" aria-label="Expand or collapse the nearby list" aria-expanded="false"><span></span></button>
+    <button id="sheet-toggle" aria-expanded="false" aria-controls="nearby-list" aria-label="Expand or collapse the nearby list">List ⌃</button>
+  </div>
   <div id="nearest-card"><p class="muted">Tap ◎ to find the nearest charger to you.</p></div>
-  <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i>Car DC fast (CCS2)</span><span><i style="background:#7c3aed"></i>Slow / 2-wheeler</span><span><i style="background:#6b7280"></i>Type not listed</span><span><i style="background:#f97316"></i>Nearest</span></div>
+  <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i>Car DC fast charger</span><span><i style="background:#f97316"></i>Nearest</span><span><i style="background:#2563eb"></i>You</span></div>
   <div id="nearby-head" class="muted"></div>
   <ol id="nearby-list"></ol>
 </section>
