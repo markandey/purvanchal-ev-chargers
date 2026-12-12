@@ -87,3 +87,5 @@ body.sheet-open #fab{bottom:calc(58vh + 12px)}
 .opchip.off .ck,.opchip.off .st{text-decoration:none;color:#b91c1c}
 .opchip.off .st{font-size:11px;font-weight:700}
 #manage-ops .opchip{box-shadow:none;padding:8px 12px}
+#nearby-list .km small{display:block;font-weight:500;font-size:11px;color:var(--mut);text-align:right}
+#nearest-card .dist{font-size:13px}

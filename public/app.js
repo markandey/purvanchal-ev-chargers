@@ -175,7 +175,8 @@
       map.flyTo({ center: cam ? cam.center : [c.lon, c.lat], zoom: z, speed: 1.6 });
     }
     const k = kind(c);
-    const d = state.me ? fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) + ' straight-line from you' : '';
+    const rr = state.me && roadDataFor() ? roadDataFor().byId[c.id] : null;
+    const d = state.me ? (rr ? fmtKm(rr.km) + ' by road' + (rr.sec != null ? ' · ' + fmtMin(rr.sec) : '') + ' (' + fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) + ' straight-line)' : '~' + fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) + ' straight-line from you') : '';
     const html = '<div class="pop"><h3>' + esc(c.name) + '</h3>' +
       '<div class="meta"><span class="badge" style="background:' + COLORS[k] + '">' + LABEL[k] + '</span>' + esc(c.operator || '') + '</div>' +
       (specLine(c) ? '<div class="kv">⚡ ' + esc(specLine(c)) + '</div>' : '') +
@@ -222,6 +223,7 @@
     if (map.getSource('chargers')) map.getSource('chargers').setData(chargerFC());
     computeNearest();
     renderNearby();
+    scheduleRoad();
     $('#count-label').textContent = visible().length + ' of ' + state.chargers.length + ' chargers shown';
     renderOpChips();
   }
@@ -230,7 +232,13 @@
     if (state.me) {
       let best = null, bd = Infinity;
       for (const c of visible()) { const d = hav(state.me.lat, state.me.lon, c.lat, c.lon); if (d < bd) { bd = d; best = c; } }
-      if (best) state.nearest = { id: best.id, d: bd };
+      if (best) state.nearest = { id: best.id, d: bd, straight: bd, road: null };
+      const rd = roadDataFor();
+      if (rd) {
+        let rb = null, rbd = Infinity;
+        for (const c of visible()) { const r = rd.byId[c.id]; if (r && r.km < rbd) { rbd = r.km; rb = c; } }
+        if (rb) state.nearest = { id: rb.id, d: rbd, straight: hav(state.me.lat, state.me.lon, rb.lat, rb.lon), road: rd.byId[rb.id] };
+      }
     }
     const src = map.getSource('nearest');
     if (src) {
@@ -238,24 +246,101 @@
       src.setData(c ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: { id: c.id } }] } : empty);
     }
   }
+  const fmtMin = (sec) => { if (sec == null) return ''; const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
   function renderNearby() {
     const from = state.me ? state.me : (() => { const m = map.getCenter(); return { lat: m.lat, lon: m.lng }; })();
-    const list = visible().map((c) => ({ c, d: hav(from.lat, from.lon, c.lat, c.lon) })).sort((a, b) => a.d - b.d).slice(0, 40);
+    const rd = state.me ? roadDataFor() : null;
+    let list = visible().map((c) => ({ c, d: hav(from.lat, from.lon, c.lat, c.lon), r: rd ? rd.byId[c.id] : null }));
+    // routed chargers first, ordered by road distance; then the rest by straight line
+    list.sort((a, b) => (a.r && b.r) ? a.r.km - b.r.km : a.r ? -1 : b.r ? 1 : a.d - b.d);
+    list = list.slice(0, 40);
     const card = $('#nearest-card');
     if (state.nearest) {
       const c = state.byId[state.nearest.id];
+      const dir = bearing(state.me.lat, state.me.lon, c.lat, c.lon);
       card.dataset.id = c.id;
-      card.innerHTML = '<span class="dist">' + fmtKm(state.nearest.d) + ' ' + bearing(state.me.lat, state.me.lon, c.lat, c.lon) + '</span><span class="tag">NEAREST</span>' +
-        '<div class="nm">' + esc(c.name) + '</div><div class="muted small">' + esc([c.operator, specLine(c)].filter(Boolean).join(' · ')) + '</div>';
+      const dist = state.nearest.road
+        ? '<span class="dist">' + fmtKm(state.nearest.road.km) + ' by road · ' + fmtMin(state.nearest.road.sec) + '</span>'
+        : '<span class="dist">~' + fmtKm(state.nearest.d) + ' ' + dir + '</span>';
+      const sub = state.nearest.road
+        ? '(' + fmtKm(state.nearest.straight) + ' straight) · ' + [c.operator, specLine(c)].filter(Boolean).join(' · ')
+        : [c.operator, specLine(c)].filter(Boolean).join(' · ') + (state.me ? ' · straight-line' + (navigator.onLine ? '' : ' (offline)') : '');
+      card.innerHTML = dist + '<span class="tag">NEAREST</span>' +
+        '<div class="nm">' + esc(c.name) + '</div><div class="muted small">' + esc(sub) + '</div>';
     } else {
       delete card.dataset.id;
       card.innerHTML = visible().length ? '<p class="muted" style="margin:0">Tap ◎ to find the nearest charger to you.</p>' : '<p class="muted" style="margin:0">All chargers are hidden. Open ☰ to show some.</p>';
     }
-    $('#nearby-head').textContent = list.length ? (state.me ? 'Nearby chargers (straight-line distance from you)' : 'Chargers near the map centre') : '';
-    $('#nearby-list').innerHTML = list.map(({ c, d }) =>
+    $('#nearby-head').textContent = !list.length ? '' : !state.me ? 'Chargers near the map centre'
+      : rd ? 'Nearby chargers · road distance for the closest ' + Object.keys(rd.byId).length + ', ~ = straight-line'
+      : 'Nearby chargers · ~ straight-line distance from you' + (navigator.onLine ? (roadState.status === 'loading' ? ' · getting road distances…' : ' · road distances unavailable') : ' (offline)');
+    $('#nearby-list').innerHTML = list.map(({ c, d, r }) =>
       '<li data-id="' + esc(c.id) + '"><span class="dot" style="background:' + COLORS[kind(c)] + '"></span><div class="txt"><div class="nm">' + esc(c.name) + '</div>' +
-      '<div class="sub">' + esc([c.operator, specLine(c), c.city].filter(Boolean).join(' · ')) + '</div></div><span class="km">' + fmtKm(d) + '</span></li>').join('');
+      '<div class="sub">' + esc([c.operator, specLine(c), c.city].filter(Boolean).join(' · ')) + '</div></div><span class="km">' +
+      (r ? fmtKm(r.km) + '<small>' + fmtMin(r.sec) + '</small>' : '~' + fmtKm(d)) + '</span></li>').join('');
   }
+
+  // ---------- road distances (OSRM table, online only) ----------
+  const roadState = { status: 'idle', key: null, data: null, lastLoc: null, visKey: null, timer: null, seq: 0 };
+  const roadCache = new Map();
+  const OSRM = 'https://router.project-osrm.org/table/v1/driving/';
+  const ROAD_N = 10;
+  function visKey() { return visible().map((c) => c.id).sort().join(','); }
+  function locKey(m) { return m.lat.toFixed(3) + ',' + m.lon.toFixed(3); } // ~100 m grid
+  function roadDataFor() {
+    if (!state.me || !roadState.data) return null;
+    const d = roadState.data;
+    if (d.vis !== visKey()) return null;
+    if (hav(state.me.lat, state.me.lon, d.lat, d.lon) > 0.3) return null;
+    return d;
+  }
+  function scheduleRoad(force) {
+    if (!state.me) return;
+    clearTimeout(roadState.timer);
+    roadState.timer = setTimeout(() => fetchRoad(force), 600);
+  }
+  async function fetchRoad() {
+    if (!state.me) return;
+    const me = { lat: state.me.lat, lon: state.me.lon };
+    const vk = visKey();
+    if (roadState.lastLoc && roadState.visKey === vk && hav(me.lat, me.lon, roadState.lastLoc.lat, roadState.lastLoc.lon) <= 0.3 && roadState.status !== 'failed') return;
+    const cands = visible().map((c) => ({ c, d: hav(me.lat, me.lon, c.lat, c.lon) })).sort((a, b) => a.d - b.d).slice(0, ROAD_N);
+    if (!cands.length) { roadState.data = null; return; }
+    const key = locKey(me) + '|' + cands.map((x) => x.c.id).join(',');
+    const cached = roadCache.get(key) || (() => { try { return JSON.parse(sessionStorage.getItem('pev-road-' + key) || 'null'); } catch (e) { return null; } })();
+    roadState.lastLoc = me; roadState.visKey = vk;
+    if (cached) { roadState.data = { ...cached, vis: vk }; roadState.status = 'ok'; computeNearest(); renderNearby(); return; }
+    if (!navigator.onLine) { roadState.status = 'offline'; roadState.data = null; renderNearby(); return; }
+    const seq = ++roadState.seq;
+    roadState.status = 'loading'; renderNearby();
+    const coords = [me.lon.toFixed(5) + ',' + me.lat.toFixed(5)].concat(cands.map((x) => x.c.lon.toFixed(5) + ',' + x.c.lat.toFixed(5))).join(';');
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const res = await fetch(OSRM + coords + '?sources=0&annotations=distance,duration', { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      if (j.code !== 'Ok' || !j.distances || !j.distances[0]) throw new Error('bad response');
+      const byId = {};
+      cands.forEach((x, i) => {
+        const dist = j.distances[0][i + 1], dur = j.durations && j.durations[0] ? j.durations[0][i + 1] : null;
+        if (typeof dist === 'number') byId[x.c.id] = { km: dist / 1000, sec: typeof dur === 'number' ? dur : null };
+      });
+      if (seq !== roadState.seq) return;
+      const data = { lat: me.lat, lon: me.lon, byId };
+      roadCache.set(key, data);
+      try { sessionStorage.setItem('pev-road-' + key, JSON.stringify(data)); } catch (e) {}
+      roadState.data = { ...data, vis: vk }; roadState.status = 'ok';
+    } catch (err) {
+      if (seq !== roadState.seq) return;
+      roadState.status = navigator.onLine ? 'failed' : 'offline'; roadState.data = null;
+    } finally {
+      clearTimeout(to);
+      computeNearest(); renderNearby();
+    }
+  }
+  window.addEventListener('online', () => scheduleRoad());
+  window.addEventListener('offline', () => { roadState.data = null; roadState.status = 'offline'; computeNearest(); renderNearby(); });
 
   // ---------- geolocation ----------
   let pendingList = false;
@@ -280,6 +365,7 @@
     map.getSource('me').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {} }] });
     map.getSource('me-acc').setData({ type: 'FeatureCollection', features: [accuracyCircle(lon, lat, Math.max(accuracy || 0, 5))] });
     computeNearest(); renderNearby();
+    scheduleRoad();
     if (firstFix) {
       firstFix = false;
       setSheet(false); // keep the map visible: compact bar with just the NEAREST card

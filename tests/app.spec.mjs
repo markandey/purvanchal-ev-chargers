@@ -11,6 +11,8 @@ const roadFeatures = (page) => page.evaluate(() => window.__pev.map.queryRendere
 const chargerFeatures = (page) => page.evaluate(() => window.__pev.map.queryRenderedFeatures({ layers: ['chargers'] }).length);
 
 test.use({ geolocation: MAU, permissions: ['geolocation'] });
+// By default pretend the routing service is unreachable, so existing tests see straight-line distances.
+test.beforeEach(async ({ context }) => { await context.route(/router\.project-osrm\.org/, (route) => route.abort()); });
 
 test('map renders with roads and charger markers', async ({ page }) => {
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
@@ -350,4 +352,86 @@ test('operator chips hide/show all Jio-bp and Tata Power stations, persist, and 
   await expect(page.locator('#opbar [data-op="tata"]')).toHaveClass(/off/);
   await page.click('#reset-default');
   await expect(page.locator('#opbar [data-op="tata"]')).not.toHaveClass(/off/);
+});
+
+// ---------- hybrid road distance ----------
+const osrmCalls = [];
+async function mockOsrm(context, fn) {
+  await context.unroute(/router\.project-osrm\.org/);
+  await context.route(/router\.project-osrm\.org/, (route) => { osrmCalls.push(route.request().url()); return fn(route); });
+}
+// road distance = straight * factor, with per-charger overrides
+function osrmReply(factors) {
+  return (route) => {
+    const path = new URL(route.request().url()).pathname.split('/driving/')[1];
+    const pts = path.split(';').map((s) => s.split(',').map(Number));
+    const [lon0, lat0] = pts[0];
+    const distances = [0], durations = [0];
+    pts.slice(1).forEach(([lon, lat], i) => {
+      const dx = (lon - lon0) * 111.32 * Math.cos(lat0 * Math.PI / 180), dy = (lat - lat0) * 110.57;
+      const straight = Math.hypot(dx, dy);
+      const f = factors(i, straight);
+      distances.push(straight * f * 1000); durations.push(straight * f * 120); // 30 km/h
+    });
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ code: 'Ok', distances: [distances], durations: [durations] }) });
+  };
+}
+
+test('online: road distances from OSRM re-rank the nearest charger and label the list', async ({ page, context }) => {
+  osrmCalls.length = 0;
+  // make the straight-line nearest charger have a long road distance (x4), others x1.2
+  await mockOsrm(context, osrmReply((i) => (i === 0 ? 4 : 1.2)));
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await expect(page.locator('#nearest-card .dist')).toContainText('by road', { timeout: 15000 });
+  const info = await page.evaluate(() => {
+    const s = window.__pev;
+    const straight = s.chargers.filter((c) => !s.hidden.has(c.id)).map((c) => ({ c, d: Math.hypot(c.lat - 25.94, (c.lon - 83.56) * Math.cos(25.94 * Math.PI / 180)) })).sort((a, b) => a.d - b.d);
+    return { nearestId: s.nearest.id, nearestRoad: s.nearest.road, straightNearestId: straight[0].c.id, straightNearestName: straight[0].c.name, nearestName: s.byId[s.nearest.id].name };
+  });
+  expect(info.nearestRoad).toBeTruthy();
+  expect(info.nearestId).not.toBe(info.straightNearestId);
+  console.log('re-ranked nearest by road:', info.nearestName, '| straight-line nearest was:', info.straightNearestName);
+  await expect(page.locator('#nearest-card .dist')).toContainText('min');
+  await expect(page.locator('#nearest-card')).toContainText('straight)');
+  await expect(page.locator('#nearby-head')).toContainText('road distance');
+  const first = page.locator('#nearby-list li').first();
+  await expect(first).toHaveAttribute('data-id', info.nearestId);
+  expect(await first.locator('.km').textContent()).not.toMatch(/^~/);
+  const labels = await page.locator('#nearby-list li .km').allTextContents();
+  expect(labels.slice(0, 10).every((s) => !s.startsWith('~') && /min/.test(s))).toBe(true);
+  expect(labels.slice(10).every((s) => s.startsWith('~'))).toBe(true);
+  expect(osrmCalls.length).toBe(1);
+  expect(osrmCalls[0]).toContain('sources=0');
+  expect(osrmCalls[0].split('/driving/')[1].split('?')[0].split(';').length).toBe(11);
+  await page.screenshot({ path: SHOTS + '/09-road-distance-online.png' });
+
+  // hiding an operator changes the visible set -> one more request, still road-ranked
+  await page.click('#opbar [data-op="tata"]');
+  await expect.poll(() => osrmCalls.length).toBe(2);
+  await expect(page.locator('#nearest-card .dist')).toContainText('by road');
+  expect(await page.evaluate(() => window.__pev.byId[window.__pev.nearest.id].operator)).not.toMatch(/tata/i);
+});
+
+test('offline or failed OSRM: falls back to "~" straight-line distances', async ({ page, context }) => {
+  await mockOsrm(context, (route) => route.fulfill({ status: 500, body: 'error' }));
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await expect(page.locator('#nearest-card .tag')).toHaveText('NEAREST');
+  await expect(page.locator('#nearby-head')).toContainText('road distances unavailable', { timeout: 15000 });
+  await expect(page.locator('#nearest-card .dist')).toContainText('~');
+  await expect(page.locator('#nearest-card')).toContainText('straight-line');
+  expect(await page.evaluate(() => window.__pev.nearest.road)).toBeNull();
+  const labels = await page.locator('#nearby-list li .km').allTextContents();
+  expect(labels.every((s) => s.startsWith('~'))).toBe(true);
+  await page.screenshot({ path: SHOTS + '/10-straight-line-fallback.png' });
+
+  // offline
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(page.locator('#nearby-head')).toContainText('offline');
+  await expect(page.locator('#nearest-card')).toContainText('straight-line (offline)');
+  await context.setOffline(false);
 });
