@@ -78,3 +78,12 @@ body.sheet-open #fab{bottom:calc(58vh + 12px)}
 #btn-manage{font-size:22px;color:#374151}
 @media (min-width:800px){#sheet,#sheet.collapsed{height:auto;max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px)}#sheet-toggle{display:none}#fab,body.sheet-open #fab{bottom:40px}}
 @media (min-width:800px){#sheet.collapsed #legend,#sheet.collapsed #nearby-head{display:flex}#sheet.collapsed #nearby-list{display:block}#btn-list{display:none}}
+
+#opbar{position:fixed;left:8px;top:calc(60px + var(--safe-t));display:flex;gap:6px;z-index:5}
+.opchip{border:1px solid #d1d5db;background:rgba(255,255,255,.95);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.12);color:#065f46;white-space:nowrap}
+.opchip .ck{color:#0b7a4d}
+.opchip .cnt{color:var(--mut);font-weight:500}
+.opchip.off{background:#f3f4f6;color:#6b7280;text-decoration:line-through;border-style:dashed}
+.opchip.off .ck,.opchip.off .st{text-decoration:none;color:#b91c1c}
+.opchip.off .st{font-size:11px;font-weight:700}
+#manage-ops .opchip{box-shadow:none;padding:8px 12px}

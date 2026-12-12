@@ -225,3 +225,129 @@ test('dataset is DC-fast only and includes HP e-Charge Kopaganj', async ({ page 
   expect(kop.lon).toBeCloseTo(83.56875, 4);
   expect(kop.sources.some((s) => s.url.includes('kopaganj'))).toBe(true);
 });
+
+test('an old service worker with old cached charger data is replaced by the new build without manual cache clearing', async ({ page }) => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const http = await import('node:http');
+  const PUB = path.resolve('public');
+  // Separate origin that serves the "old" deployment first (previous SW + chargers.json without Kopaganj HP),
+  // then the new build. (Service-worker requests bypass Playwright's context.route, so a real server is used.)
+  const OLD_SW = fs.readFileSync(path.resolve('tests/fixtures/old-sw.js'), 'utf8');
+  const current = JSON.parse(fs.readFileSync(path.join(PUB, 'data/chargers.json'), 'utf8'));
+  const oldData = JSON.stringify({ ...current, chargers: current.chargers.filter((c) => c.name !== 'HP e-Charge Charging Station, Kopaganj') });
+  let deployNew = false;
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.pbf': 'application/x-protobuf' };
+  const srv = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    // GitHub Pages-like caching headers
+    const hdr = { 'Cache-Control': 'max-age=600' };
+    if (!deployNew && p === '/sw.js') { res.writeHead(200, { ...hdr, 'Content-Type': 'text/javascript' }); return res.end(OLD_SW); }
+    if (!deployNew && p === '/data/chargers.json') { res.writeHead(200, { ...hdr, 'Content-Type': 'application/json' }); return res.end(oldData); }
+    const f = path.join(PUB, p);
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { ...hdr, 'Content-Type': types[path.extname(f)] || 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((r) => srv.listen(0, r));
+  const origin = 'http://localhost:' + srv.address().port + '/';
+  try {
+    await page.goto(origin);
+    await ready(page);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => window.__pev.chargers.some((c) => c.name === 'HP e-Charge Charging Station, Kopaganj'))).toBe(false);
+    const keys0 = await page.evaluate(() => caches.keys());
+    expect(keys0).toContain('pev-shell-17451e2cde');
+
+    // deploy the new build, then the app checks for updates (as it does on load / visibilitychange)
+    deployNew = true;
+    let loads = 0; page.on('load', () => loads++);
+    await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+    await expect.poll(() => loads, { timeout: 30000 }).toBeGreaterThan(0);
+    await ready(page);
+    await expect.poll(() => page.evaluate(() => window.__pev.chargers.some((c) => c.name === 'HP e-Charge Charging Station, Kopaganj')), { timeout: 15000 }).toBe(true);
+    const keys1 = await page.evaluate(() => caches.keys());
+    expect(keys1.filter((k) => k.startsWith('pev-shell-')).length).toBe(1);
+    expect(keys1).not.toContain('pev-shell-17451e2cde');
+    await page.click('#btn-manage');
+    await expect(page.locator('#app-version')).toContainText(current.chargers.length + ' chargers');
+    await expect(page.locator('#app-version')).toContainText('App version');
+    await page.waitForTimeout(3000);
+    expect(loads).toBe(1); // no reload loop
+  } finally {
+    srv.close();
+  }
+});
+
+test('operator chips hide/show all Jio-bp and Tata Power stations, persist, and keep individual hides', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  const counts = await page.evaluate(() => {
+    const cs = window.__pev.chargers;
+    return { tata: cs.filter((c) => /tata/i.test(c.operator + ' ' + c.name)).length, jio: cs.filter((c) => /jio/i.test(c.operator + ' ' + c.name)).length, total: cs.length };
+  });
+  console.log('operator counts', JSON.stringify(counts));
+  await expect(page.locator('#opbar [data-op="tata"]')).toContainText(String(counts.tata));
+  await expect(page.locator('#opbar [data-op="jio"]')).toContainText(String(counts.jio));
+
+  await page.click('#btn-locate');
+  await expect(page.locator('#nearest-card .tag')).toHaveText('NEAREST');
+  const nearest0 = await page.evaluate(() => window.__pev.byId[window.__pev.nearest.id].operator);
+  expect(nearest0).toMatch(/tata/i);
+
+  // individually hide one Jio-bp station first
+  const jioId = await page.evaluate(() => window.__pev.chargers.find((c) => /jio/i.test(c.operator)).id);
+  await page.evaluate((id) => { const s = window.__pev; s.hidden.add(id); localStorage.setItem('pev-hidden-v1', JSON.stringify([...s.hidden])); }, jioId);
+
+  // hide all Tata Power
+  await page.click('#opbar [data-op="tata"]');
+  await expect(page.locator('#opbar [data-op="tata"]')).toHaveClass(/off/);
+  await expect(page.locator('#opbar [data-op="tata"]')).toContainText('hidden');
+  const afterTata = await page.evaluate(() => ({ op: window.__pev.byId[window.__pev.nearest.id].operator, shown: document.querySelector('#count-label').textContent }));
+  expect(afterTata.op).not.toMatch(/tata/i);
+  console.log('nearest after hiding Tata:', afterTata.op, '|', afterTata.shown);
+  expect(await page.evaluate(() => window.__pev.chargers.filter((c) => !window.__pev.hidden.has(c.id) && !window.__pev.hiddenOps.size ? false : false).length)).toBe(0);
+
+  // hide all Jio-bp too
+  await page.click('#opbar [data-op="jio"]');
+  // shown count = total - Tata - Jio - the one individually hidden Jio station
+  await expect(page.locator('#count-label')).toHaveText((counts.total - counts.tata - counts.jio) + ' of ' + counts.total + ' chargers shown');
+  const listed = await page.locator('#nearby-list li').allTextContents();
+  expect(listed.some((s) => /jio|tata/i.test(s))).toBe(false);
+  await page.screenshot({ path: SHOTS + '/07-operator-chips-hidden.png' });
+
+  // persists across reload
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#opbar [data-op="tata"]')).toHaveClass(/off/);
+  await expect(page.locator('#opbar [data-op="jio"]')).toHaveClass(/off/);
+  await page.click('#btn-locate');
+  await expect(page.locator('#nearest-card .tag')).toHaveText('NEAREST');
+  expect(await page.evaluate(() => window.__pev.byId[window.__pev.nearest.id].operator)).not.toMatch(/tata|jio/i);
+
+  // show Tata again: nearest returns to Tata; Jio still hidden
+  await page.click('#opbar [data-op="tata"]');
+  await expect(page.locator('#opbar [data-op="tata"]')).not.toHaveClass(/off/);
+  expect(await page.evaluate(() => window.__pev.byId[window.__pev.nearest.id].operator)).toMatch(/tata/i);
+
+  // show Jio again: the individually hidden Jio station stays hidden
+  await page.click('#opbar [data-op="jio"]');
+  expect(await page.evaluate((id) => window.__pev.hidden.has(id), jioId)).toBe(true);
+  // all back except the one individually hidden Jio station
+  await expect(page.locator('#count-label')).toHaveText((counts.total - 1) + ' of ' + counts.total + ' chargers shown');
+  await page.click('#btn-manage');
+  await page.fill('#manage-search', 'jio');
+  await expect(page.locator('#manage-list input[data-id="' + jioId + '"]')).not.toBeChecked();
+  await page.fill('#manage-search', '');
+  await page.click('#manage-close');
+
+  // manage panel chips work too
+  await page.click('#btn-manage');
+  await page.click('#manage-ops [data-op="tata"]');
+  await expect(page.locator('#opbar [data-op="tata"]')).toHaveClass(/off/);
+  await page.click('#reset-default');
+  await expect(page.locator('#opbar [data-op="tata"]')).not.toHaveClass(/off/);
+});

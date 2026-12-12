@@ -8,7 +8,7 @@ Inputs (see README "Updating charger data"):
   research/osm.json        OpenStreetMap amenity=charging_station from Overpass (scripts/overpass.ql)
 Only stations inside BBOX are kept. Nothing is invented: every record keeps its source URL(s).
 """
-import json, math, hashlib, re, os, datetime, collections
+import html, json, math, hashlib, re, os, datetime, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 R = lambda p: os.path.join(ROOT, 'research', p)
@@ -197,7 +197,17 @@ for o in out:
         o['city'] = 'Kopaganj'
 for o in out:
     o['lat'] = round(o['lat'], 5); o['lon'] = round(o['lon'], 5)
-    o['name'] = re.sub(r'\s+', ' ', o['name']).strip(' ,')
+    o['name'] = html.unescape(re.sub(r'\s+', ' ', o['name'])).strip(' ,')
+    o['address'] = html.unescape(o.get('address') or '')
+    # a few BEE/evgoo records have an empty name or a garbled (mis-encoded) name; label them by operator + district from the source
+    garbled = lambda t: any(ord(ch) < 32 or (0x80 <= ord(ch) < 0x250 and not ('\u0900' <= ch <= '\u097f')) for ch in t)
+    if not o['name'] or garbled(o['name']):
+        url = o['sources'][0]['url'] if o['sources'] else ''
+        m = re.search(r'evgoo\.io/charging-stations/([^/]+)/', url)
+        place = (m.group(1).replace('-', ' ').title() if m else '') or o.get('city') or ''
+        op = o['operator'] if o['operator'] and o['operator'] != 'Not stated' else 'EV'
+        o['name'] = (op + ' Charging Station' + (', ' + place if place else '')).strip()
+        if garbled(o['address']): o['address'] = ''
     o['id'] = hashlib.sha1(f"{o['lat']:.4f},{o['lon']:.4f},{o['operator']}".encode()).hexdigest()[:10]
     if not o['notes']: del o['notes']
 ids = [o['id'] for o in out]; assert len(ids) == len(set(ids)), 'id clash'

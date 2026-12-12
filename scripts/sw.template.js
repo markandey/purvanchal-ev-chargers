@@ -2,13 +2,62 @@
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
 const SHELL = 'pev-shell-' + VERSION;
+const NET_TIMEOUT_MS = 4000;
+
+// Files that must be fresh when online: the page, app code, styles, manifest, charger data, version info.
+const NETWORK_FIRST = [/\/$/, /\/index\.html$/, /\/app\.js$/, /\/styles\.css$/, /\/manifest\.webmanifest$/, /\/data\/chargers\.json$/, /\/version\.json$/, /\/map\/map\.json$/];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const cache = await caches.open(SHELL);
+    // Bypass the browser HTTP cache (GitHub Pages caches files for ~10 min) so we never precache stale files.
+    await Promise.all(PRECACHE.map(async (u) => {
+      try {
+        const res = await fetch(new Request(u, { cache: 'reload' }));
+        if (res.ok) await cache.put(u, res);
+      } catch (err) { /* offline during install: runtime caching will fill in later */ }
+    }));
+    await self.skipWaiting();
+  })());
 });
+
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('pev-shell-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith('pev-shell-') && k !== SHELL).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data === 'GET_VERSION' && e.source) e.source.postMessage({ type: 'SW_VERSION', version: VERSION });
+});
+
+function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)); }
+
+async function networkFirst(req, cacheKey) {
+  const cache = await caches.open(SHELL);
+  try {
+    const res = await Promise.race([fetch(req, { cache: 'no-cache' }), timeout(NET_TIMEOUT_MS)]);
+    if (res && res.ok) { cache.put(cacheKey, res.clone()).catch(() => {}); return res; }
+    if (res && res.status >= 500) throw new Error('server ' + res.status);
+    return res;
+  } catch (err) {
+    const hit = await cache.match(cacheKey, { ignoreSearch: true }) || await caches.match(cacheKey, { ignoreSearch: true });
+    if (hit) return hit;
+    try { return await fetch(req); } catch (e2) { return new Response('Offline', { status: 503, statusText: 'Offline' }); }
+  }
+}
+
+async function cacheFirst(req) {
+  const hit = await caches.match(req, { ignoreSearch: true });
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) { const c = await caches.open(SHELL); c.put(req, res.clone()).catch(() => {}); }
+  return res;
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -16,14 +65,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   // The big map file is handled by the page (Download button -> Cache Storage -> Blob); never intercept its range requests.
   if (url.pathname.endsWith('.pmtiles')) return;
-  if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((r) => { const cp = r.clone(); caches.open(SHELL).then((c) => c.put('./index.html', cp)); return r; })
-      .catch(() => caches.match('./index.html', { ignoreSearch: true })));
-    return;
-  }
-  // stale-while-revalidate for app files and charger data
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => {
-    const net = fetch(req).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(SHELL).then((c) => c.put(req, cp)); } return r; });
-    return hit ? (net.catch(() => {}), hit) : net;
-  }));
+  if (req.mode === 'navigate') { e.respondWith(networkFirst(req, './index.html')); return; }
+  if (NETWORK_FIRST.some((re) => re.test(url.pathname))) { e.respondWith(networkFirst(req, req)); return; }
+  e.respondWith(cacheFirst(req));
 });

@@ -24,6 +24,11 @@
   <button id="btn-offline" class="chip" title="Offline map">⬇ Offline map</button>
 </header>
 
+<div id="opbar" aria-label="Show or hide operators">
+  <button class="opchip" data-op="jio" aria-pressed="true">Jio-bp</button>
+  <button class="opchip" data-op="tata" aria-pressed="true">Tata Power</button>
+</div>
+
 <div id="fab">
   <button id="btn-locate" class="fab" title="My location" aria-label="Jump to my location">◎</button>
   <button id="btn-list" class="fab" title="Nearby list" aria-label="Show nearby chargers list">≡</button>
@@ -47,6 +52,10 @@
     <button id="manage-close" class="icon" aria-label="Close">✕</button>
   </div>
   <p class="muted small">Untick a charger to hide it from the map and from "nearest". Saved on this device.</p>
+  <div class="row" id="manage-ops">
+    <button class="opchip" data-op="jio" aria-pressed="true">Jio-bp</button>
+    <button class="opchip" data-op="tata" aria-pressed="true">Tata Power</button>
+  </div>
   <input id="manage-search" type="search" placeholder="Search name, operator, city…" autocomplete="off">
   <div class="row">
     <button id="show-all" class="btn">Show all</button>
@@ -55,6 +64,7 @@
     <span id="manage-count" class="muted small"></span>
   </div>
   <ul id="manage-list"></ul>
+  <p id="app-version" class="muted small"></p>
 </section>
 
 <section id="offline" class="panel" hidden aria-label="Offline map">

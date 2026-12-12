@@ -10,7 +10,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const state = { chargers: [], byId: {}, hidden: new Set(), me: null, nearest: null, mapInfo: null, mapCached: false };
+  const state = { chargers: [], byId: {}, hidden: new Set(), hiddenOps: new Set(), me: null, nearest: null, mapInfo: null, mapCached: false };
   window.__pev = state;
 
   // ---------- helpers ----------
@@ -57,7 +57,36 @@
     try { return new Set(JSON.parse(raw)); } catch (e) { return new Set(); }
   }
   function saveHidden() { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...state.hidden])); }
-  const visible = () => state.chargers.filter((c) => !state.hidden.has(c.id));
+  // ---------- operator toggles (Jio-bp pulse, Tata Power) ----------
+  const OP_KEY = 'pev-hidden-ops-v1';
+  const OP_GROUPS = [
+    { key: 'jio', label: 'Jio-bp pulse', short: 'Jio-bp', test: (s) => /jio\s*-?\s*bp/i.test(s) },
+    { key: 'tata', label: 'Tata Power EZ Charge', short: 'Tata Power', test: (s) => /tata\s*power|tata\s*ez/i.test(s) }
+  ];
+  function opGroup(c) { const s = (c.operator || '') + ' ' + (c.name || ''); return OP_GROUPS.find((g) => g.test(s)) || null; }
+  function loadOps() { try { return new Set(JSON.parse(localStorage.getItem(OP_KEY) || '[]')); } catch (e) { return new Set(); } }
+  function saveOps() { localStorage.setItem(OP_KEY, JSON.stringify([...state.hiddenOps])); }
+  const opHidden = (c) => { const g = opGroup(c); return !!g && state.hiddenOps.has(g.key); };
+  // a charger is shown only if it was not hidden individually AND its operator group is not switched off
+  const visible = () => state.chargers.filter((c) => !state.hidden.has(c.id) && !opHidden(c));
+  function renderOpChips() {
+    for (const g of OP_GROUPS) {
+      const n = state.chargers.filter((c) => opGroup(c) === g).length;
+      const off = state.hiddenOps.has(g.key);
+      document.querySelectorAll('[data-op="' + g.key + '"]').forEach((b) => {
+        b.classList.toggle('off', off);
+        b.setAttribute('aria-pressed', String(!off));
+        b.innerHTML = '<span class="ck">' + (off ? '✕' : '✓') + '</span> ' + esc(g.short) + ' <span class="cnt">' + n + '</span>' + (off ? ' <span class="st">hidden</span>' : '');
+        b.title = (off ? 'Show ' : 'Hide ') + g.label + ' stations (' + n + ')';
+      });
+    }
+  }
+  function toggleOp(key) {
+    if (state.hiddenOps.has(key)) state.hiddenOps.delete(key); else state.hiddenOps.add(key);
+    saveOps(); refreshMapData(); renderManage();
+    const g = OP_GROUPS.find((x) => x.key === key);
+    toast(state.hiddenOps.has(key) ? g.label + ' stations hidden' : g.label + ' stations shown');
+  }
 
   // ---------- map ----------
   let map;
@@ -194,6 +223,7 @@
     computeNearest();
     renderNearby();
     $('#count-label').textContent = visible().length + ' of ' + state.chargers.length + ' chargers shown';
+    renderOpChips();
   }
   function computeNearest() {
     state.nearest = null;
@@ -281,12 +311,13 @@
   function renderManage() {
     if ($('#manage').hidden) return;
     const f = filtered();
-    $('#manage-count').textContent = (state.chargers.length - state.hidden.size) + ' shown · ' + state.hidden.size + ' hidden' + (f.length !== state.chargers.length ? ' · ' + f.length + ' match' : '');
+    $('#manage-count').textContent = visible().length + ' shown · ' + (state.chargers.length - visible().length) + ' hidden' + (f.length !== state.chargers.length ? ' · ' + f.length + ' match' : '');
     $('#manage-list').innerHTML = f.map((c) => {
       const off = state.hidden.has(c.id);
-      return '<li class="' + (off ? 'off' : '') + '"><label><input type="checkbox" data-id="' + esc(c.id) + '"' + (off ? '' : ' checked') + '>' +
+      const opOff = opHidden(c);
+      return '<li class="' + (off || opOff ? 'off' : '') + '"><label><input type="checkbox" data-id="' + esc(c.id) + '"' + (off || opOff ? '' : ' checked') + (opOff ? ' disabled' : '') + '>' +
         '<span class="mdot" style="background:' + COLORS[kind(c)] + '"></span><span><div class="nm">' + esc(c.name) + '</div>' +
-        '<div class="sub">' + esc([c.operator, specLine(c), c.city || (c.address || '').split(',').slice(-2).join(',')].filter(Boolean).join(' · ')) + '</div></span></label></li>';
+        '<div class="sub">' + esc([c.operator, specLine(c), c.city || (c.address || '').split(',').slice(-2).join(',')].filter(Boolean).join(' · ') + (opOff ? ' · hidden by operator toggle' : '')) + '</div></span></label></li>';
     }).join('');
   }
 
@@ -351,6 +382,7 @@
   // ---------- UI wiring ----------
   function wire() {
     $('#btn-locate').addEventListener('click', locate);
+    document.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => toggleOp(b.dataset.op)));
     $('#btn-manage').addEventListener('click', () => { $('#manage').hidden = false; renderManage(); });
     $('#manage-close').addEventListener('click', () => ($('#manage').hidden = true));
     $('#btn-offline').addEventListener('click', () => { $('#offline').hidden = false; offlineStatus(); });
@@ -361,7 +393,7 @@
     $('#manage-list').addEventListener('change', (e) => { const id = e.target.dataset && e.target.dataset.id; if (id) setHidden(id, !e.target.checked); });
     $('#show-all').addEventListener('click', () => { filtered().forEach((c) => state.hidden.delete(c.id)); saveHidden(); refreshMapData(); renderManage(); });
     $('#hide-all').addEventListener('click', () => { filtered().forEach((c) => state.hidden.add(c.id)); saveHidden(); refreshMapData(); renderManage(); });
-    $('#reset-default').addEventListener('click', () => { localStorage.removeItem(HIDDEN_KEY); state.hidden = loadHidden(); refreshMapData(); renderManage(); });
+    $('#reset-default').addEventListener('click', () => { localStorage.removeItem(OP_KEY); state.hiddenOps = new Set(); localStorage.removeItem(HIDDEN_KEY); state.hidden = loadHidden(); refreshMapData(); renderManage(); });
     const toggleSheet = () => setSheet(isCollapsed());
     $('#sheet-handle').addEventListener('click', toggleSheet);
     $('#sheet-toggle').addEventListener('click', toggleSheet);
@@ -386,9 +418,45 @@
     setSheet(false);
   }
 
+  // ---------- app updates (service worker) ----------
+  function setupUpdates() {
+    if (!('serviceWorker' in navigator)) return;
+    // Was this page ever controlled by a service worker? (On a first visit the old SW may claim the page after load.)
+    let hadController = !!navigator.serviceWorker.controller;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // first install: no previous controller, nothing to reload
+      if (!hadController) { hadController = true; return; }
+      if (refreshing) return;
+      // loop guard: at most one auto-reload per 30 s
+      const last = +(sessionStorage.getItem('pev-sw-reload') || 0);
+      if (Date.now() - last < 30000) return;
+      sessionStorage.setItem('pev-sw-reload', String(Date.now()));
+      sessionStorage.setItem('pev-sw-updated', '1');
+      refreshing = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      state.swReg = reg;
+      const check = () => reg.update().catch(() => {});
+      check();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      window.addEventListener('focus', check);
+      setInterval(check, 30 * 60 * 1000);
+    }).catch((e) => console.warn('SW', e));
+  }
+  async function showVersion() {
+    const el = $('#app-version'); if (!el) return;
+    let v = null;
+    try { v = await fetch('version.json', { cache: 'no-cache' }).then((r) => r.json()); } catch (e) {}
+    const n = state.chargers.length;
+    el.textContent = 'App version ' + (v ? v.version + (v.built ? ' · built ' + v.built : '') : 'unknown') + ' · ' + n + ' chargers in list';
+    if (sessionStorage.getItem('pev-sw-updated')) { sessionStorage.removeItem('pev-sw-updated'); toast('Updated to the latest version'); }
+  }
+
   async function main() {
     wire();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+    setupUpdates();
     const [data, info] = await Promise.all([
       fetch('data/chargers.json').then((r) => r.json()),
       fetch('map/map.json').then((r) => r.json()).catch(() => null),
@@ -399,6 +467,7 @@
     state.chargers.forEach((c) => (state.byId[c.id] = c));
     state.sorted = [...state.chargers].sort((a, b) => a.name.localeCompare(b.name));
     state.hidden = loadHidden();
+    state.hiddenOps = loadOps();
     addLayers();
     refreshMapData();
     offlineStatus();
@@ -408,6 +477,7 @@
       if (!isCollapsed() && !isWide()) setSheet(false);
       if (!hit && popup) { popup.remove(); popup = null; }
     });
+    showVersion();
     state.ready = true;
     document.body.dataset.ready = '1';
   }
