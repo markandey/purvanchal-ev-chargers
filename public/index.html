@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Purvanchal EV Chargers</title>
+<meta name="description" content="Offline map of public EV chargers around Mau, Varanasi, Azamgarh, Ayodhya, Prayagraj, Lucknow and Patna.">
+<meta name="theme-color" content="#0b7a4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="EV Chargers">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+
+<header id="topbar">
+  <div class="brand"><img src="icons/icon-192.png" alt=""><div><h1>Purvanchal EV Chargers</h1><span id="count-label">Loading…</span></div></div>
+  <button id="btn-offline" class="chip" title="Offline map">⬇ Offline map</button>
+</header>
+
+<div id="fab">
+  <button id="btn-locate" class="fab" title="My location" aria-label="Jump to my location">◎</button>
+  <button id="btn-manage" class="fab" title="Manage chargers" aria-label="Manage charger list">☰</button>
+</div>
+
+<section id="sheet" class="collapsed" aria-label="Nearby chargers">
+  <button id="sheet-handle" aria-label="Expand list"><span></span></button>
+  <div id="nearest-card"><p class="muted">Tap ◎ to find the nearest charger to you.</p></div>
+  <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i>Car DC fast (CCS2)</span><span><i style="background:#7c3aed"></i>Slow / 2-wheeler</span><span><i style="background:#6b7280"></i>Type not listed</span><span><i style="background:#f97316"></i>Nearest</span></div>
+  <div id="nearby-head" class="muted"></div>
+  <ol id="nearby-list"></ol>
+</section>
+
+<section id="manage" class="panel" hidden aria-label="Manage chargers">
+  <div class="panel-head">
+    <h2>Manage chargers</h2>
+    <button id="manage-close" class="icon" aria-label="Close">✕</button>
+  </div>
+  <p class="muted small">Untick a charger to hide it from the map and from "nearest". Saved on this device.</p>
+  <input id="manage-search" type="search" placeholder="Search name, operator, city…" autocomplete="off">
+  <div class="row">
+    <button id="show-all" class="btn">Show all</button>
+    <button id="hide-all" class="btn">Hide all</button>
+    <button id="reset-default" class="btn ghost">Reset</button>
+    <span id="manage-count" class="muted small"></span>
+  </div>
+  <ul id="manage-list"></ul>
+</section>
+
+<section id="offline" class="panel" hidden aria-label="Offline map">
+  <div class="panel-head">
+    <h2>Offline map</h2>
+    <button id="offline-close" class="icon" aria-label="Close">✕</button>
+  </div>
+  <p id="offline-status">Checking…</p>
+  <div id="progress" hidden><div id="progress-bar"></div></div>
+  <p id="progress-text" class="muted small"></p>
+  <div class="row">
+    <button id="btn-download" class="btn primary">Download map</button>
+    <button id="btn-delete" class="btn ghost" hidden>Delete offline map</button>
+  </div>
+  <p class="muted small">The app itself and the charger list are saved automatically. The road map covers Lucknow → Patna and Ayodhya → Prayagraj (zoom up to street level ~13, overzoom to 17). On iPhone: Share → Add to Home Screen.</p>
+  <p class="muted small">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, tiles by <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>. Charger sources are listed on each charger.</p>
+</section>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="vendor/basemaps.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "purvanchal-ev-chargers",
+  "version": "1.0.0",
+  "description": "Offline PWA map of EV chargers in Purvanchal (Mau, Varanasi, Azamgarh, Ayodhya, Prayagraj, Lucknow, Patna)",
+  "scripts": {
+    "serve": "node scripts/serve.mjs 8080",
+    "test": "playwright test",
+    "build:data": "python3 scripts/build_chargers.py && node scripts/build-site.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@protomaps/basemaps": "^5.7.2",
+    "maplibre-gl": "^5.24.1",
+    "pmtiles": "^4.5.0"
+  },
+  "private": true
+}

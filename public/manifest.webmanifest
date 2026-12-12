@@ -1,0 +1,28 @@
+{
+  "name": "Purvanchal EV Chargers",
+  "short_name": "EV Chargers",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b7a4d",
+  "description": "Offline EV charger map for Purvanchal (Mau, Varanasi, Azamgarh, Ayodhya, Prayagraj, Lucknow, Patna)",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

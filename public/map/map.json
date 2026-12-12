@@ -1,0 +1,13 @@
+{
+ "file": "map/purvanchal-z13.pmtiles",
+ "bytes": 60173823,
+ "maxzoom": 13,
+ "bbox": [
+  80.6,
+  24.7,
+  85.6,
+  27.5
+ ],
+ "source": "Protomaps daily planet build (OpenStreetMap)",
+ "built": "2026-12-11"
+}

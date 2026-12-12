@@ -1,0 +1,55 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-12T17:17:59Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 12596454002,
+  "lat": 25.2815281,
+  "lon": 83.0032971,
+  "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "brand": "ather grid",
+    "capacity": "3",
+    "charge": "1 INR",
+    "operator": "Ather energy",
+    "payment:upi": "yes",
+    "socket:type7": "1",
+    "socket:type7:output": "3 kW"
+  }
+},
+{
+  "type": "node",
+  "id": 14209698341,
+  "lat": 26.8887622,
+  "lon": 80.9460332,
+  "tags": {
+    "access": "yes",
+    "amenity": "charging_station",
+    "brand": "easy.EVplug",
+    "capacity": "7.4",
+    "fee": "no",
+    "operator": "Tajalli Tech Pvt Ltd"
+  }
+},
+{
+  "type": "way",
+  "id": 1097173824,
+  "center": {
+    "lat": 25.4161544,
+    "lon": 81.8625140
+  },
+  "tags": {
+    "access": "permit",
+    "amenity": "charging_station"
+  }
+}
+
+  ]
+}

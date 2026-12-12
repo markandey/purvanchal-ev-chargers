@@ -1,0 +1,347 @@
+/* Purvanchal EV Chargers - offline PWA */
+'use strict';
+(function () {
+  const BASE = new URL('./', location.href).href;
+  const MAP_URL = BASE + 'map/purvanchal-z13.pmtiles';
+  const MAP_CACHE = 'pev-map-v1';
+  const HIDDEN_KEY = 'pev-hidden-v1';
+  const MAU = [83.56, 25.94];
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const state = { chargers: [], byId: {}, hidden: new Set(), me: null, nearest: null, mapInfo: null, mapCached: false };
+  window.__pev = state;
+
+  // ---------- helpers ----------
+  function hav(lat1, lon1, lat2, lon2) {
+    const p = Math.PI / 180, a = Math.sin((lat2 - lat1) * p / 2) ** 2 + Math.cos(lat1 * p) * Math.cos(lat2 * p) * Math.sin((lon2 - lon1) * p / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  }
+  function bearing(lat1, lon1, lat2, lon2) {
+    const p = Math.PI / 180, y = Math.sin((lon2 - lon1) * p) * Math.cos(lat2 * p),
+      x = Math.cos(lat1 * p) * Math.sin(lat2 * p) - Math.sin(lat1 * p) * Math.cos(lat2 * p) * Math.cos((lon2 - lon1) * p);
+    return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((Math.atan2(y, x) / p + 360) % 360) / 45) % 8];
+  }
+  const fmtKm = (d) => d < 1 ? Math.round(d * 1000) + ' m' : d < 10 ? d.toFixed(1) + ' km' : Math.round(d) + ' km';
+  const kind = (c) => c.inactive ? 'inactive' : c.current === 'DC' ? 'dc' : ((c.kw && c.kw < 20) || c.current === 'AC' || (c.notes || []).some((n) => n.startsWith('Not CCS2'))) ? 'ac' : 'unknown';
+  const COLORS = { dc: '#0b7a4d', ac: '#7c3aed', unknown: '#6b7280', inactive: '#c4c4c4' };
+  const LABEL = { dc: 'Car DC fast (CCS2)', ac: 'Slow / 2-wheeler / non-CCS2', unknown: 'Type not listed', inactive: 'Reported inactive' };
+  function toast(msg, ms) {
+    const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms || 2600);
+  }
+  function specLine(c) {
+    return [c.kw ? c.kw + ' kW' : '', c.connectors || '', c.ports ? c.ports + (c.ports > 1 ? ' ports' : ' port') : ''].filter(Boolean).join(' · ');
+  }
+
+  // ---------- PMTiles from a cached Blob (offline) ----------
+  class BlobSource {
+    constructor(blob, key) { this.blob = blob; this.key = key; }
+    getKey() { return this.key; }
+    async getBytes(offset, length) { return { data: await this.blob.slice(offset, offset + length).arrayBuffer() }; }
+  }
+  const protocol = new pmtiles.Protocol();
+  maplibregl.addProtocol('pmtiles', protocol.tile);
+
+  async function cachedMap() {
+    if (!('caches' in window)) return null;
+    const c = await caches.open(MAP_CACHE);
+    const r = await c.match(MAP_URL);
+    return r ? r.blob() : null;
+  }
+
+  // ---------- hidden list ----------
+  function loadHidden() {
+    const raw = localStorage.getItem(HIDDEN_KEY);
+    if (raw == null) return new Set(state.chargers.filter((c) => c.inactive).map((c) => c.id));
+    try { return new Set(JSON.parse(raw)); } catch (e) { return new Set(); }
+  }
+  function saveHidden() { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...state.hidden])); }
+  const visible = () => state.chargers.filter((c) => !state.hidden.has(c.id));
+
+  // ---------- map ----------
+  let map;
+  async function initMap() {
+    const blob = await cachedMap().catch(() => null);
+    if (blob) { protocol.add(new pmtiles.PMTiles(new BlobSource(blob, MAP_URL))); state.mapCached = true; }
+    else protocol.add(new pmtiles.PMTiles(MAP_URL));
+    const style = {
+      version: 8,
+      glyphs: BASE + 'vendor/fonts/{fontstack}/{range}.pbf',
+      sprite: BASE + 'vendor/sprites/light',
+      sources: { protomaps: { type: 'vector', url: 'pmtiles://' + MAP_URL, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a>' } },
+      layers: basemaps.layers('protomaps', basemaps.namedFlavor('light'), { lang: 'en' })
+    };
+    map = new maplibregl.Map({
+      container: 'map', style, bounds: [[80.6, 25.3], [86.5, 26.6]], fitBoundsOptions: { padding: window.innerWidth >= 800 ? { top: 70, bottom: 20, left: 400, right: 20 } : { top: 70, bottom: 200, left: 2, right: 2 } }, // centred on Mau, Lucknow..Patna minZoom: 5.5, maxZoom: 17,
+      maxBounds: [[76.5, 20.5], [90.5, 31.5]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false
+    });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    state.map = map;
+    await new Promise((res) => map.on('load', res));
+  }
+
+  function chargerFC() {
+    return {
+      type: 'FeatureCollection',
+      features: visible().map((c) => ({ type: 'Feature', id: undefined, geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: { id: c.id, k: kind(c), name: c.name } }))
+    };
+  }
+  function accuracyCircle(lon, lat, m) {
+    const pts = [], n = 48, dLat = m / 111320, dLon = m / (111320 * Math.cos(lat * Math.PI / 180));
+    for (let i = 0; i <= n; i++) { const a = (i / n) * 2 * Math.PI; pts.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]); }
+    return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] }, properties: {} };
+  }
+  const empty = { type: 'FeatureCollection', features: [] };
+
+  function addLayers() {
+    map.addSource('chargers', { type: 'geojson', data: chargerFC() });
+    map.addSource('nearest', { type: 'geojson', data: empty });
+    map.addSource('me', { type: 'geojson', data: empty });
+    map.addSource('me-acc', { type: 'geojson', data: empty });
+    map.addLayer({ id: 'me-acc', type: 'fill', source: 'me-acc', paint: { 'fill-color': '#3b82f6', 'fill-opacity': 0.15 } });
+    map.addLayer({ id: 'me-acc-line', type: 'line', source: 'me-acc', paint: { 'line-color': '#3b82f6', 'line-opacity': 0.5, 'line-width': 1 } });
+    map.addLayer({ id: 'nearest-halo', type: 'circle', source: 'nearest', paint: { 'circle-radius': 18, 'circle-color': '#f97316', 'circle-opacity': 0.25, 'circle-stroke-color': '#f97316', 'circle-stroke-width': 2 } });
+    map.addLayer({
+      id: 'chargers', type: 'circle', source: 'chargers',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, 6.5, 14, 9],
+        'circle-color': ['match', ['get', 'k'], 'dc', COLORS.dc, 'ac', COLORS.ac, 'inactive', COLORS.inactive, COLORS.unknown],
+        'circle-stroke-color': '#fff', 'circle-stroke-width': 1.6
+      }
+    });
+    map.addLayer({
+      id: 'charger-labels', type: 'symbol', source: 'chargers', minzoom: 12.5,
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-max-width': 10, 'text-optional': true },
+      paint: { 'text-color': '#065f46', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }
+    });
+    map.addLayer({ id: 'nearest-dot', type: 'circle', source: 'nearest', paint: { 'circle-radius': 10, 'circle-color': '#f97316', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+    map.addLayer({
+      id: 'nearest-label', type: 'symbol', source: 'nearest',
+      layout: { 'text-field': 'Nearest', 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-offset': [0, -1.7], 'text-anchor': 'bottom', 'text-allow-overlap': true },
+      paint: { 'text-color': '#c2410c', 'text-halo-color': '#fff', 'text-halo-width': 2 }
+    });
+    map.addLayer({ id: 'me-dot', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': '#2563eb', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+
+    const onClick = (e) => { const f = e.features && e.features[0]; if (f) openCharger(f.properties.id, false); };
+    map.on('click', 'chargers', onClick);
+    map.on('click', 'nearest-dot', onClick);
+    for (const l of ['chargers', 'nearest-dot']) {
+      map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer'));
+      map.on('mouseleave', l, () => (map.getCanvas().style.cursor = ''));
+    }
+    map.on('moveend', () => { if (!state.me) renderNearby(); });
+  }
+
+  let popup;
+  function openCharger(id, fly) {
+    const c = state.byId[id]; if (!c) return;
+    if (fly) map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), 14.5), speed: 1.6 });
+    const k = kind(c);
+    const d = state.me ? fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) + ' straight-line from you' : '';
+    const html = '<div class="pop"><h3>' + esc(c.name) + '</h3>' +
+      '<div class="meta"><span class="badge" style="background:' + COLORS[k] + '">' + LABEL[k] + '</span>' + esc(c.operator || '') + '</div>' +
+      (specLine(c) ? '<div class="kv">⚡ ' + esc(specLine(c)) + '</div>' : '') +
+      (c.address ? '<div class="kv">📍 ' + esc(c.address) + '</div>' : (c.city ? '<div class="kv">📍 ' + esc(c.city) + '</div>' : '')) +
+      (c.hours ? '<div class="kv">🕒 ' + esc(c.hours) + '</div>' : '') +
+      (c.phone ? '<div class="kv">📞 <a href="tel:' + esc(c.phone.replace(/\s/g, '')) + '">' + esc(c.phone) + '</a></div>' : '') +
+      (d ? '<div class="kv">↔ ' + d + '</div>' : '') +
+      (c.notes ? '<div class="kv muted">' + esc(c.notes.join(' ')) + '</div>' : '') +
+      '<div class="src">Source: ' + c.sources.map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>').join(', ') + '</div>' +
+      '<button class="btn" data-hide="' + esc(c.id) + '">Hide this charger</button></div>';
+    if (popup) popup.remove();
+    popup = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat([c.lon, c.lat]).setHTML(html).addTo(map);
+    const b = popup.getElement().querySelector('[data-hide]');
+    b.addEventListener('click', () => { setHidden(c.id, true); popup.remove(); toast('Hidden. Restore it in ☰ Manage.'); });
+  }
+
+  // ---------- nearest + list ----------
+  function refreshMapData() {
+    if (map.getSource('chargers')) map.getSource('chargers').setData(chargerFC());
+    computeNearest();
+    renderNearby();
+    $('#count-label').textContent = visible().length + ' of ' + state.chargers.length + ' chargers shown';
+  }
+  function computeNearest() {
+    state.nearest = null;
+    if (state.me) {
+      let best = null, bd = Infinity;
+      for (const c of visible()) { const d = hav(state.me.lat, state.me.lon, c.lat, c.lon); if (d < bd) { bd = d; best = c; } }
+      if (best) state.nearest = { id: best.id, d: bd };
+    }
+    const src = map.getSource('nearest');
+    if (src) {
+      const c = state.nearest && state.byId[state.nearest.id];
+      src.setData(c ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: { id: c.id } }] } : empty);
+    }
+  }
+  function renderNearby() {
+    const from = state.me ? state.me : (() => { const m = map.getCenter(); return { lat: m.lat, lon: m.lng }; })();
+    const list = visible().map((c) => ({ c, d: hav(from.lat, from.lon, c.lat, c.lon) })).sort((a, b) => a.d - b.d).slice(0, 40);
+    const card = $('#nearest-card');
+    if (state.nearest) {
+      const c = state.byId[state.nearest.id];
+      card.dataset.id = c.id;
+      card.innerHTML = '<span class="dist">' + fmtKm(state.nearest.d) + ' ' + bearing(state.me.lat, state.me.lon, c.lat, c.lon) + '</span><span class="tag">NEAREST</span>' +
+        '<div class="nm">' + esc(c.name) + '</div><div class="muted small">' + esc([c.operator, specLine(c)].filter(Boolean).join(' · ')) + '</div>';
+    } else {
+      delete card.dataset.id;
+      card.innerHTML = visible().length ? '<p class="muted" style="margin:0">Tap ◎ to find the nearest charger to you.</p>' : '<p class="muted" style="margin:0">All chargers are hidden. Open ☰ to show some.</p>';
+    }
+    $('#nearby-head').textContent = list.length ? (state.me ? 'Nearby chargers (straight-line distance from you)' : 'Chargers near the map centre') : '';
+    $('#nearby-list').innerHTML = list.map(({ c, d }) =>
+      '<li data-id="' + esc(c.id) + '"><span class="dot" style="background:' + COLORS[kind(c)] + '"></span><div class="txt"><div class="nm">' + esc(c.name) + '</div>' +
+      '<div class="sub">' + esc([c.operator, specLine(c), c.city].filter(Boolean).join(' · ')) + '</div></div><span class="km">' + fmtKm(d) + '</span></li>').join('');
+  }
+
+  // ---------- geolocation ----------
+  let watchId = null, firstFix = true;
+  function onPos(p) {
+    const { latitude: lat, longitude: lon, accuracy } = p.coords;
+    state.me = { lat, lon, acc: accuracy };
+    map.getSource('me').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {} }] });
+    map.getSource('me-acc').setData({ type: 'FeatureCollection', features: [accuracyCircle(lon, lat, Math.max(accuracy || 0, 5))] });
+    computeNearest(); renderNearby();
+    if (firstFix) {
+      firstFix = false;
+      $('#sheet').classList.remove('collapsed'); document.body.classList.add('sheet-open');
+      const wide = window.innerWidth >= 800;
+      const pad = wide ? { top: 90, bottom: 60, left: 420, right: 80 } : { top: 110, bottom: Math.round(window.innerHeight * 0.58) + 40, left: 50, right: 110 };
+      const n = state.nearest && state.byId[state.nearest.id];
+      if (n && state.nearest.d < 80) {
+        const b = new maplibregl.LngLatBounds([lon, lat], [lon, lat]); b.extend([n.lon, n.lat]);
+        map.fitBounds(b, { padding: pad, maxZoom: 15, duration: 1200 });
+      } else map.flyTo({ center: [lon, lat], zoom: 13, padding: pad });
+    }
+  }
+  function locate() {
+    if (state.me && !firstFix) { map.flyTo({ center: [state.me.lon, state.me.lat], zoom: Math.max(map.getZoom(), 13) }); return; }
+    if (!('geolocation' in navigator)) { toast('Location is not available on this device'); return; }
+    $('#btn-locate').classList.add('active');
+    navigator.geolocation.getCurrentPosition(onPos, (e) => {
+      $('#btn-locate').classList.remove('active');
+      toast(e.code === 1 ? 'Location permission denied. Allow it in Settings → Safari → Location.' : 'Could not get your location');
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+    if (watchId == null) watchId = navigator.geolocation.watchPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+  }
+
+  // ---------- manage list ----------
+  function setHidden(id, hide) {
+    if (hide) state.hidden.add(id); else state.hidden.delete(id);
+    saveHidden(); refreshMapData(); renderManage();
+  }
+  function filtered() {
+    const q = $('#manage-search').value.trim().toLowerCase();
+    return state.sorted.filter((c) => !q || (c.name + ' ' + c.operator + ' ' + (c.city || '') + ' ' + (c.address || '')).toLowerCase().includes(q));
+  }
+  function renderManage() {
+    if ($('#manage').hidden) return;
+    const f = filtered();
+    $('#manage-count').textContent = (state.chargers.length - state.hidden.size) + ' shown · ' + state.hidden.size + ' hidden' + (f.length !== state.chargers.length ? ' · ' + f.length + ' match' : '');
+    $('#manage-list').innerHTML = f.map((c) => {
+      const off = state.hidden.has(c.id);
+      return '<li class="' + (off ? 'off' : '') + '"><label><input type="checkbox" data-id="' + esc(c.id) + '"' + (off ? '' : ' checked') + '>' +
+        '<span class="mdot" style="background:' + COLORS[kind(c)] + '"></span><span><div class="nm">' + esc(c.name) + '</div>' +
+        '<div class="sub">' + esc([c.operator, specLine(c), c.city || (c.address || '').split(',').slice(-2).join(',')].filter(Boolean).join(' · ')) + '</div></span></label></li>';
+    }).join('');
+  }
+
+  // ---------- offline download ----------
+  async function offlineStatus() {
+    const s = $('#offline-status'), btn = $('#btn-offline');
+    const mb = state.mapInfo ? (state.mapInfo.bytes / 1048576).toFixed(0) + ' MB' : '';
+    let cachedSize = 0;
+    if ('caches' in window) {
+      const r = await (await caches.open(MAP_CACHE)).match(MAP_URL);
+      if (r) cachedSize = +(r.headers.get('content-length') || 0) || (await r.clone().blob()).size;
+    }
+    state.mapCached = cachedSize > 0;
+    const outdated = state.mapCached && state.mapInfo && cachedSize !== state.mapInfo.bytes;
+    if (state.mapCached) {
+      s.innerHTML = '✅ Road map saved on this device (' + (cachedSize / 1048576).toFixed(0) + ' MB). Works with no network.' + (outdated ? '<br>A newer map (' + mb + ') is available.' : '');
+      btn.textContent = '✓ Offline ready'; btn.classList.add('ready');
+      $('#btn-download').textContent = outdated ? 'Update map (' + mb + ')' : 'Re-download';
+      $('#btn-delete').hidden = false;
+    } else {
+      s.textContent = 'The road map is not saved yet. Download it once on Wi-Fi to use the map with no network.';
+      btn.textContent = '⬇ Offline map'; btn.classList.remove('ready');
+      $('#btn-download').textContent = 'Download map' + (mb ? ' (' + mb + ')' : '');
+      $('#btn-delete').hidden = true;
+    }
+  }
+  async function downloadMap() {
+    const btn = $('#btn-download'); btn.disabled = true;
+    $('#progress').hidden = false;
+    try {
+      const res = await fetch(MAP_URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const total = +res.headers.get('content-length') || (state.mapInfo && state.mapInfo.bytes) || 0;
+      const reader = res.body.getReader(); const chunks = []; let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        chunks.push(value); got += value.length;
+        const pct = total ? Math.min(100, (got / total) * 100) : 0;
+        $('#progress-bar').style.width = pct.toFixed(1) + '%';
+        $('#progress-text').textContent = (got / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB';
+      }
+      const blob = new Blob(chunks, { type: 'application/octet-stream' });
+      const cache = await caches.open(MAP_CACHE);
+      await cache.put(MAP_URL, new Response(blob, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(blob.size) } }));
+      protocol.add(new pmtiles.PMTiles(new BlobSource(blob, MAP_URL)));
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      $('#progress-text').textContent = 'Saved ' + (blob.size / 1048576).toFixed(1) + ' MB';
+      toast('Map saved for offline use');
+    } catch (e) {
+      $('#progress-text').textContent = 'Download failed: ' + e.message + '. Try again on a better connection.';
+    } finally {
+      btn.disabled = false; offlineStatus();
+    }
+  }
+  async function deleteMap() {
+    await caches.delete(MAP_CACHE);
+    protocol.add(new pmtiles.PMTiles(MAP_URL));
+    $('#progress').hidden = true; $('#progress-text').textContent = '';
+    offlineStatus(); toast('Offline map deleted');
+  }
+
+  // ---------- UI wiring ----------
+  function wire() {
+    $('#btn-locate').addEventListener('click', locate);
+    $('#btn-manage').addEventListener('click', () => { $('#manage').hidden = false; renderManage(); });
+    $('#manage-close').addEventListener('click', () => ($('#manage').hidden = true));
+    $('#btn-offline').addEventListener('click', () => { $('#offline').hidden = false; offlineStatus(); });
+    $('#offline-close').addEventListener('click', () => ($('#offline').hidden = true));
+    $('#btn-download').addEventListener('click', downloadMap);
+    $('#btn-delete').addEventListener('click', deleteMap);
+    $('#manage-search').addEventListener('input', renderManage);
+    $('#manage-list').addEventListener('change', (e) => { const id = e.target.dataset && e.target.dataset.id; if (id) setHidden(id, !e.target.checked); });
+    $('#show-all').addEventListener('click', () => { filtered().forEach((c) => state.hidden.delete(c.id)); saveHidden(); refreshMapData(); renderManage(); });
+    $('#hide-all').addEventListener('click', () => { filtered().forEach((c) => state.hidden.add(c.id)); saveHidden(); refreshMapData(); renderManage(); });
+    $('#reset-default').addEventListener('click', () => { localStorage.removeItem(HIDDEN_KEY); state.hidden = loadHidden(); refreshMapData(); renderManage(); });
+    $('#sheet-handle').addEventListener('click', () => { const s = $('#sheet'); s.classList.toggle('collapsed'); document.body.classList.toggle('sheet-open', !s.classList.contains('collapsed')); });
+    $('#nearby-list').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) openCharger(li.dataset.id, true); });
+    $('#nearest-card').addEventListener('click', () => { const id = $('#nearest-card').dataset.id; if (id) openCharger(id, true); });
+  }
+
+  async function main() {
+    wire();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+    const [data, info] = await Promise.all([
+      fetch('data/chargers.json').then((r) => r.json()),
+      fetch('map/map.json').then((r) => r.json()).catch(() => null),
+      initMap()
+    ]);
+    state.mapInfo = info;
+    state.chargers = data.chargers;
+    state.chargers.forEach((c) => (state.byId[c.id] = c));
+    state.sorted = [...state.chargers].sort((a, b) => a.name.localeCompare(b.name));
+    state.hidden = loadHidden();
+    addLayers();
+    refreshMapData();
+    offlineStatus();
+    state.ready = true;
+    document.body.dataset.ready = '1';
+  }
+  main().catch((e) => { console.error(e); toast('Failed to start: ' + e.message, 8000); });
+})();
