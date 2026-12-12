@@ -1,0 +1,3680 @@
+{
+ "features": 296,
+ "bytes": 396614,
+ "points_before": 108813,
+ "points_after": 17787,
+ "dropped_short_groups": 213,
+ "dropped_short_km": 138.7,
+ "dropped_lanes1_ways": 34,
+ "by_kind": {
+  "purvanchal": {
+   "carriageway_km": 677.3,
+   "routes": 1
+  },
+  "nh24": {
+   "carriageway_km": 558.6,
+   "routes": 1
+  },
+  "divided": {
+   "carriageway_km": 8686.0,
+   "routes": 294
+  }
+ },
+ "routes": [
+  {
+   "kind": "purvanchal",
+   "name": "Purvanchal Expressway",
+   "carriageway_km": 677.3,
+   "ways": 402,
+   "lanes": {
+    "(none)": 384,
+    "3": 18
+   },
+   "oneway": {
+    "yes": 402
+   }
+  },
+  {
+   "kind": "nh24",
+   "name": "NH 24",
+   "carriageway_km": 558.6,
+   "ways": 568,
+   "lanes": {
+    "2": 251,
+    "(none)": 260,
+    "4": 1,
+    "3": 56
+   },
+   "oneway": {
+    "yes": 522,
+    "(none)": 45,
+    "no": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19",
+   "carriageway_km": 718.1,
+   "ways": 437,
+   "lanes": {
+    "2": 344,
+    "(none)": 28,
+    "3": 65
+   },
+   "oneway": {
+    "yes": 437
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27",
+   "carriageway_km": 542.4,
+   "ways": 407,
+   "lanes": {
+    "2": 349,
+    "(none)": 58
+   },
+   "oneway": {
+    "yes": 407
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30",
+   "carriageway_km": 505.9,
+   "ways": 271,
+   "lanes": {
+    "(none)": 58,
+    "2": 198,
+    "3": 15
+   },
+   "oneway": {
+    "yes": 271
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31",
+   "carriageway_km": 418.1,
+   "ways": 392,
+   "lanes": {
+    "(none)": 261,
+    "2": 131
+   },
+   "oneway": {
+    "yes": 392
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH731",
+   "carriageway_km": 406.6,
+   "ways": 249,
+   "lanes": {
+    "2": 82,
+    "(none)": 140,
+    "4": 26,
+    "3": 1
+   },
+   "oneway": {
+    "yes": 249
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NEX (Ganga Expressway)",
+   "carriageway_km": 345.3,
+   "ways": 136,
+   "lanes": {
+    "3": 136
+   },
+   "oneway": {
+    "yes": 136
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27;NH28 (Gorakhpur–Mehsi-Siliguri Expressway)",
+   "carriageway_km": 335.9,
+   "ways": 156,
+   "lanes": {
+    "2": 156
+   },
+   "oneway": {
+    "yes": 156
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "(unnamed trunk)",
+   "carriageway_km": 325.6,
+   "ways": 395,
+   "lanes": {
+    "(none)": 369,
+    "2": 18,
+    "4": 8
+   },
+   "oneway": {
+    "yes": 395
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH28",
+   "carriageway_km": 320.6,
+   "ways": 219,
+   "lanes": {
+    "2": 138,
+    "(none)": 81
+   },
+   "oneway": {
+    "yes": 219
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "(unnamed primary)",
+   "carriageway_km": 305.1,
+   "ways": 549,
+   "lanes": {
+    "(none)": 431,
+    "2": 106,
+    "4": 3,
+    "3": 9
+   },
+   "oneway": {
+    "yes": 549
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH319",
+   "carriageway_km": 226.8,
+   "ways": 246,
+   "lanes": {
+    "2": 198,
+    "(none)": 48
+   },
+   "oneway": {
+    "yes": 246
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922",
+   "carriageway_km": 193.6,
+   "ways": 246,
+   "lanes": {
+    "2": 133,
+    "(none)": 113
+   },
+   "oneway": {
+    "yes": 246
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Gorakhpur Link Expressway",
+   "carriageway_km": 178.6,
+   "ways": 413,
+   "lanes": {
+    "2": 312,
+    "(none)": 101
+   },
+   "oneway": {
+    "yes": 413
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH135",
+   "carriageway_km": 164.7,
+   "ways": 186,
+   "lanes": {
+    "(none)": 186
+   },
+   "oneway": {
+    "yes": 186
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22",
+   "carriageway_km": 162.2,
+   "ways": 245,
+   "lanes": {
+    "(none)": 44,
+    "2": 146,
+    "4": 55
+   },
+   "oneway": {
+    "yes": 245
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH120",
+   "carriageway_km": 157.0,
+   "ways": 79,
+   "lanes": {
+    "2": 49,
+    "(none)": 30
+   },
+   "oneway": {
+    "yes": 79
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH20",
+   "carriageway_km": 137.3,
+   "ways": 189,
+   "lanes": {
+    "2": 189
+   },
+   "oneway": {
+    "yes": 189
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19 (Allahabad Bypass Expressway)",
+   "carriageway_km": 132.3,
+   "ways": 152,
+   "lanes": {
+    "2": 152
+   },
+   "oneway": {
+    "yes": 152
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH330A",
+   "carriageway_km": 120.7,
+   "ways": 85,
+   "lanes": {
+    "2": 85
+   },
+   "oneway": {
+    "yes": 84,
+    "-1": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH727A",
+   "carriageway_km": 103.7,
+   "ways": 24,
+   "lanes": {
+    "2": 23,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 24
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Lucknow Outer Ring Road",
+   "carriageway_km": 98.2,
+   "ways": 135,
+   "lanes": {
+    "2": 135
+   },
+   "oneway": {
+    "yes": 135
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Varanasi Ring Road",
+   "carriageway_km": 89.2,
+   "ways": 199,
+   "lanes": {
+    "2": 53,
+    "(none)": 146
+   },
+   "oneway": {
+    "yes": 199
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH330",
+   "carriageway_km": 85.2,
+   "ways": 55,
+   "lanes": {
+    "(none)": 19,
+    "2": 36
+   },
+   "oneway": {
+    "yes": 55
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH330B",
+   "carriageway_km": 80.0,
+   "ways": 48,
+   "lanes": {
+    "2": 48
+   },
+   "oneway": {
+    "yes": 48
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (Patna - Gaya Road)",
+   "carriageway_km": 79.8,
+   "ways": 58,
+   "lanes": {
+    "2": 56,
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 58
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NE6 (Kanpur-Lucknow Expressway)",
+   "carriageway_km": 77.9,
+   "ways": 64,
+   "lanes": {
+    "3": 64
+   },
+   "oneway": {
+    "yes": 64
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (Kanpur-Lucknow Road)",
+   "carriageway_km": 75.3,
+   "ways": 25,
+   "lanes": {
+    "2": 22,
+    "3": 3
+   },
+   "oneway": {
+    "yes": 25
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH128A",
+   "carriageway_km": 69.3,
+   "ways": 34,
+   "lanes": {
+    "2": 19,
+    "(none)": 15
+   },
+   "oneway": {
+    "yes": 34
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH727BB",
+   "carriageway_km": 68.1,
+   "ways": 56,
+   "lanes": {
+    "2": 8,
+    "(none)": 48
+   },
+   "oneway": {
+    "yes": 56
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27;NH28;AH42 (Mehsi–Muzaffarpur Expressway)",
+   "carriageway_km": 67.2,
+   "ways": 27,
+   "lanes": {
+    "2": 27
+   },
+   "oneway": {
+    "yes": 27
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH319D",
+   "carriageway_km": 64.3,
+   "ways": 43,
+   "lanes": {
+    "3": 2,
+    "(none)": 34,
+    "2": 7
+   },
+   "oneway": {
+    "yes": 43
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (East-West Corridor)",
+   "carriageway_km": 60.2,
+   "ways": 37,
+   "lanes": {
+    "2": 37
+   },
+   "oneway": {
+    "yes": 37
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH128B",
+   "carriageway_km": 57.4,
+   "ways": 26,
+   "lanes": {
+    "2": 24,
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 26
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Rewa Road)",
+   "carriageway_km": 55.5,
+   "ways": 24,
+   "lanes": {
+    "2": 24
+   },
+   "oneway": {
+    "yes": 24
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19 (Varanasi Bypass Expressway)",
+   "carriageway_km": 54.6,
+   "ways": 65,
+   "lanes": {
+    "2": 63,
+    "3": 2
+   },
+   "oneway": {
+    "yes": 65
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Bundelkhand Expressway बुंदेलखंड एक्सप्रेसवे",
+   "carriageway_km": 51.0,
+   "ways": 29,
+   "lanes": {
+    "(none)": 29
+   },
+   "oneway": {
+    "yes": 29
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH1",
+   "carriageway_km": 49.3,
+   "ways": 65,
+   "lanes": {
+    "2": 61,
+    "4": 1,
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 65
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31 (Kanpur_Raibarely RD)",
+   "carriageway_km": 48.9,
+   "ways": 33,
+   "lanes": {
+    "2": 33
+   },
+   "oneway": {
+    "yes": 33
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH5A",
+   "carriageway_km": 48.4,
+   "ways": 25,
+   "lanes": {
+    "2": 25
+   },
+   "oneway": {
+    "yes": 25
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19 (Grand Trunk Road)",
+   "carriageway_km": 47.4,
+   "ways": 11,
+   "lanes": {
+    "2": 11
+   },
+   "oneway": {
+    "yes": 11
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Agra - Lucknow Expressway",
+   "carriageway_km": 44.1,
+   "ways": 47,
+   "lanes": {
+    "2": 26,
+    "3": 21
+   },
+   "oneway": {
+    "yes": 47
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH35 (Mirzapur - Varanasi Road)",
+   "carriageway_km": 42.0,
+   "ways": 39,
+   "lanes": {
+    "2": 39
+   },
+   "oneway": {
+    "yes": 39
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31 (Chapra - Patna Highway)",
+   "carriageway_km": 34.6,
+   "ways": 10,
+   "lanes": {
+    "2": 10
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH35 (Varanasi Road)",
+   "carriageway_km": 34.6,
+   "ways": 47,
+   "lanes": {
+    "(none)": 47
+   },
+   "oneway": {
+    "yes": 47
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH135 (Mirzapur Bypass)",
+   "carriageway_km": 33.1,
+   "ways": 31,
+   "lanes": {
+    "(none)": 31
+   },
+   "oneway": {
+    "yes": 31
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "JP Ganga Path",
+   "carriageway_km": 32.2,
+   "ways": 16,
+   "lanes": {
+    "2": 1,
+    "(none)": 15
+   },
+   "oneway": {
+    "yes": 16
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH230",
+   "carriageway_km": 31.4,
+   "ways": 31,
+   "lanes": {
+    "2": 7,
+    "3": 24
+   },
+   "oneway": {
+    "yes": 31
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH731 (Sultanpur Road)",
+   "carriageway_km": 31.2,
+   "ways": 14,
+   "lanes": {
+    "2": 14
+   },
+   "oneway": {
+    "yes": 14
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH28 (Outer Ring Road)",
+   "carriageway_km": 31.0,
+   "ways": 31,
+   "lanes": {
+    "2": 21,
+    "3": 9,
+    "5": 1
+   },
+   "oneway": {
+    "yes": 31
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH135A",
+   "carriageway_km": 30.9,
+   "ways": 19,
+   "lanes": {
+    "2": 9,
+    "(none)": 10
+   },
+   "oneway": {
+    "yes": 19
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH20 (Ranchi - Patna Road)",
+   "carriageway_km": 30.6,
+   "ways": 35,
+   "lanes": {
+    "2": 35
+   },
+   "oneway": {
+    "yes": 35
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139",
+   "carriageway_km": 29.4,
+   "ways": 31,
+   "lanes": {
+    "(none)": 16,
+    "2": 15
+   },
+   "oneway": {
+    "yes": 31
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH731A",
+   "carriageway_km": 26.7,
+   "ways": 21,
+   "lanes": {
+    "(none)": 21
+   },
+   "oneway": {
+    "yes": 21
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH35 (Mirzapur Road)",
+   "carriageway_km": 26.6,
+   "ways": 10,
+   "lanes": {
+    "2": 9,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19;NH30 (Allahabad Bypass Expressway)",
+   "carriageway_km": 26.3,
+   "ways": 9,
+   "lanes": {
+    "2": 9
+   },
+   "oneway": {
+    "yes": 9
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH78 (Bihta - Daniyawam- Sarmera Road)",
+   "carriageway_km": 24.7,
+   "ways": 24,
+   "lanes": {
+    "(none)": 24
+   },
+   "oneway": {
+    "yes": 24
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22;NH31",
+   "carriageway_km": 24.5,
+   "ways": 17,
+   "lanes": {
+    "2": 12,
+    "(none)": 5
+   },
+   "oneway": {
+    "yes": 17
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH35",
+   "carriageway_km": 24.2,
+   "ways": 24,
+   "lanes": {
+    "2": 11,
+    "(none)": 13
+   },
+   "oneway": {
+    "yes": 24
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27;NH30 (Shaheed Path)",
+   "carriageway_km": 23.8,
+   "ways": 57,
+   "lanes": {
+    "2": 57
+   },
+   "oneway": {
+    "yes": 57
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (Makhdumpur-Masauhri-Pothi Road)",
+   "carriageway_km": 23.5,
+   "ways": 17,
+   "lanes": {
+    "4": 7,
+    "2": 10
+   },
+   "oneway": {
+    "yes": 17
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "MDR",
+   "carriageway_km": 23.1,
+   "ways": 7,
+   "lanes": {
+    "2": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Kacchi Dargah–Bidupur Bridge",
+   "carriageway_km": 22.4,
+   "ways": 4,
+   "lanes": {
+    "6": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Gaya Bypass",
+   "carriageway_km": 22.2,
+   "ways": 39,
+   "lanes": {
+    "(none)": 36,
+    "2": 3
+   },
+   "oneway": {
+    "yes": 39
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "AH42 (Mehsi Road)",
+   "carriageway_km": 21.8,
+   "ways": 2,
+   "lanes": {
+    "2": 1,
+    "4": 1
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27;NH330",
+   "carriageway_km": 21.0,
+   "ways": 35,
+   "lanes": {
+    "2": 2,
+    "(none)": 33
+   },
+   "oneway": {
+    "yes": 35
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "AIIMS- Digha elevated road",
+   "carriageway_km": 18.7,
+   "ways": 12,
+   "lanes": {
+    "(none)": 12
+   },
+   "oneway": {
+    "yes": 12
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Nasriganj - Chandi - Bihta - Piro Road",
+   "carriageway_km": 18.4,
+   "ways": 29,
+   "lanes": {
+    "(none)": 29
+   },
+   "oneway": {
+    "yes": 29
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH731B",
+   "carriageway_km": 17.0,
+   "ways": 10,
+   "lanes": {
+    "2": 6,
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Mirzapur - Varanasi Road",
+   "carriageway_km": 16.9,
+   "ways": 28,
+   "lanes": {
+    "(none)": 26,
+    "2": 2
+   },
+   "oneway": {
+    "yes": 28
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH128B (bypass road)",
+   "carriageway_km": 16.4,
+   "ways": 8,
+   "lanes": {
+    "2": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (Gorakhpur Bypass)",
+   "carriageway_km": 16.2,
+   "ways": 14,
+   "lanes": {
+    "2": 14
+   },
+   "oneway": {
+    "yes": 14
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Ring Road)",
+   "carriageway_km": 15.8,
+   "ways": 35,
+   "lanes": {
+    "2": 35
+   },
+   "oneway": {
+    "yes": 35
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30;NH35 (Rewa Road)",
+   "carriageway_km": 15.7,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31 (Lalganj Ring Road)",
+   "carriageway_km": 15.6,
+   "ways": 30,
+   "lanes": {
+    "(none)": 28,
+    "2": 2
+   },
+   "oneway": {
+    "yes": 30
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (Gaya Bypass)",
+   "carriageway_km": 15.4,
+   "ways": 21,
+   "lanes": {
+    "(none)": 17,
+    "2": 4
+   },
+   "oneway": {
+    "yes": 21
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (Shaheed Path)",
+   "carriageway_km": 14.7,
+   "ways": 25,
+   "lanes": {
+    "2": 25
+   },
+   "oneway": {
+    "yes": 25
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "(unnamed motorway)",
+   "carriageway_km": 13.6,
+   "ways": 43,
+   "lanes": {
+    "(none)": 15,
+    "3": 1,
+    "2": 27
+   },
+   "oneway": {
+    "yes": 43
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "MDR (Veer Kunwar Singh Setu)",
+   "carriageway_km": 13.2,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Kanpur-Lucknow Road",
+   "carriageway_km": 12.8,
+   "ways": 30,
+   "lanes": {
+    "2": 28,
+    "4": 2
+   },
+   "oneway": {
+    "yes": 30
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Sitapur Road)",
+   "carriageway_km": 12.7,
+   "ways": 9,
+   "lanes": {
+    "(none)": 9
+   },
+   "oneway": {
+    "yes": 9
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Main Road",
+   "carriageway_km": 12.5,
+   "ways": 23,
+   "lanes": {
+    "(none)": 23
+   },
+   "oneway": {
+    "yes": 23
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH41 (NH41: Tribhuvan Highway)",
+   "carriageway_km": 12.5,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "GT Road",
+   "carriageway_km": 11.0,
+   "ways": 16,
+   "lanes": {
+    "(none)": 16
+   },
+   "oneway": {
+    "yes": 16
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Sitapur Road",
+   "carriageway_km": 11.0,
+   "ways": 17,
+   "lanes": {
+    "2": 2,
+    "(none)": 15
+   },
+   "oneway": {
+    "yes": 17
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH78",
+   "carriageway_km": 10.6,
+   "ways": 15,
+   "lanes": {
+    "(none)": 15
+   },
+   "oneway": {
+    "yes": 15
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Faizabad Road",
+   "carriageway_km": 10.5,
+   "ways": 25,
+   "lanes": {
+    "2": 25
+   },
+   "oneway": {
+    "yes": 25
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH531",
+   "carriageway_km": 10.2,
+   "ways": 16,
+   "lanes": {
+    "2": 15,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 16
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Kunda Bypass)",
+   "carriageway_km": 9.8,
+   "ways": 13,
+   "lanes": {
+    "(none)": 13
+   },
+   "oneway": {
+    "yes": 13
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "F198 (Bypass Road)",
+   "carriageway_km": 9.6,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH927",
+   "carriageway_km": 9.3,
+   "ways": 11,
+   "lanes": {
+    "2": 11
+   },
+   "oneway": {
+    "yes": 11
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH41 (Tribhuvan Highway)",
+   "carriageway_km": 8.8,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Ashok Rajpath",
+   "carriageway_km": 8.8,
+   "ways": 19,
+   "lanes": {
+    "2": 9,
+    "(none)": 10
+   },
+   "oneway": {
+    "yes": 19
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH-28",
+   "carriageway_km": 8.6,
+   "ways": 3,
+   "lanes": {
+    "2": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH727BB (fatima hospital bypass road)",
+   "carriageway_km": 8.1,
+   "ways": 8,
+   "lanes": {
+    "(none)": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH135BG",
+   "carriageway_km": 8.1,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Grand Trunk Road",
+   "carriageway_km": 8.0,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (NH22)",
+   "carriageway_km": 8.0,
+   "ways": 6,
+   "lanes": {
+    "4": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30;NH731A",
+   "carriageway_km": 7.9,
+   "ways": 3,
+   "lanes": {
+    "2": 2,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH727BB (medical college road)",
+   "carriageway_km": 7.9,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH40",
+   "carriageway_km": 7.9,
+   "ways": 10,
+   "lanes": {
+    "2": 10
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30;NH31",
+   "carriageway_km": 7.7,
+   "ways": 7,
+   "lanes": {
+    "2": 4,
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH78 (SH78)",
+   "carriageway_km": 7.7,
+   "ways": 21,
+   "lanes": {
+    "(none)": 21
+   },
+   "oneway": {
+    "yes": 21
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Stanley Road",
+   "carriageway_km": 7.4,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Bailey Road)",
+   "carriageway_km": 6.9,
+   "ways": 15,
+   "lanes": {
+    "(none)": 12,
+    "2": 3
+   },
+   "oneway": {
+    "yes": 15
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH120 (Manpur Road)",
+   "carriageway_km": 6.7,
+   "ways": 10,
+   "lanes": {
+    "2": 8,
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Mahatma Gandhi Road",
+   "carriageway_km": 6.6,
+   "ways": 12,
+   "lanes": {
+    "2": 12
+   },
+   "oneway": {
+    "yes": 12
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Chowk Ayodhya Road",
+   "carriageway_km": 6.6,
+   "ways": 8,
+   "lanes": {
+    "(none)": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Naini Bridge)",
+   "carriageway_km": 6.3,
+   "ways": 12,
+   "lanes": {
+    "(none)": 10,
+    "2": 2
+   },
+   "oneway": {
+    "yes": 12
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Flyover",
+   "carriageway_km": 6.2,
+   "ways": 28,
+   "lanes": {
+    "2": 21,
+    "(none)": 7
+   },
+   "oneway": {
+    "yes": 28
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH41 (Tribhuban Highway)",
+   "carriageway_km": 6.2,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Ashok Raj Path",
+   "carriageway_km": 6.2,
+   "ways": 15,
+   "lanes": {
+    "2": 15
+   },
+   "oneway": {
+    "yes": 15
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH230 (Flyover)",
+   "carriageway_km": 6.1,
+   "ways": 26,
+   "lanes": {
+    "3": 22,
+    "2": 4
+   },
+   "oneway": {
+    "yes": 26
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH230 (Kanpur-Lucknow Road)",
+   "carriageway_km": 6.1,
+   "ways": 8,
+   "lanes": {
+    "3": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Bailey Road Flyover)",
+   "carriageway_km": 6.1,
+   "ways": 17,
+   "lanes": {
+    "2": 9,
+    "0": 1,
+    "(none)": 7
+   },
+   "oneway": {
+    "yes": 17
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH05",
+   "carriageway_km": 6.0,
+   "ways": 8,
+   "lanes": {
+    "2": 2,
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Patna - Gaya Road",
+   "carriageway_km": 5.9,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27;NH30 (Shaheed Path Flyover)",
+   "carriageway_km": 5.9,
+   "ways": 12,
+   "lanes": {
+    "2": 12
+   },
+   "oneway": {
+    "yes": 12
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (Faizabad Road)",
+   "carriageway_km": 5.8,
+   "ways": 9,
+   "lanes": {
+    "2": 9
+   },
+   "oneway": {
+    "yes": 9
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (Kumhrar Road)",
+   "carriageway_km": 5.8,
+   "ways": 20,
+   "lanes": {
+    "2": 16,
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 20
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH47 (सिद्धार्थ राजमार्ग)",
+   "carriageway_km": 5.8,
+   "ways": 7,
+   "lanes": {
+    "2": 1,
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Atal Path",
+   "carriageway_km": 5.7,
+   "ways": 15,
+   "lanes": {
+    "3": 2,
+    "2": 13
+   },
+   "oneway": {
+    "yes": 15
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Patna - Gaya - Dobhi Rd",
+   "carriageway_km": 5.5,
+   "ways": 11,
+   "lanes": {
+    "2": 5,
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 11
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH727A (Deoria-Salempur Road)",
+   "carriageway_km": 5.5,
+   "ways": 4,
+   "lanes": {
+    "2": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH28;AH42 (Mehsi–Muzaffarpur Expressway)",
+   "carriageway_km": 5.5,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Chatham Lines)",
+   "carriageway_km": 5.5,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH74",
+   "carriageway_km": 5.4,
+   "ways": 10,
+   "lanes": {
+    "2": 2,
+    "4": 5,
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Gorakhpur Airport Road",
+   "carriageway_km": 5.3,
+   "ways": 4,
+   "lanes": {
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Ashok Marg",
+   "carriageway_km": 5.1,
+   "ways": 16,
+   "lanes": {
+    "2": 15,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 16
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH25 (Lalji Tandon Marg)",
+   "carriageway_km": 5.1,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Atal Path Flyover",
+   "carriageway_km": 5.0,
+   "ways": 20,
+   "lanes": {
+    "2": 20
+   },
+   "oneway": {
+    "yes": 20
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Mahatma Gandhi Marg",
+   "carriageway_km": 4.8,
+   "ways": 15,
+   "lanes": {
+    "2": 15
+   },
+   "oneway": {
+    "yes": 15
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH128;NH731",
+   "carriageway_km": 4.7,
+   "ways": 19,
+   "lanes": {
+    "2": 10,
+    "(none)": 9
+   },
+   "oneway": {
+    "yes": 19
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22;NH31 (Chapra - Patna Highway)",
+   "carriageway_km": 4.7,
+   "ways": 4,
+   "lanes": {
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "IIITA Rd",
+   "carriageway_km": 4.5,
+   "ways": 5,
+   "lanes": {
+    "(none)": 5
+   },
+   "oneway": {
+    "yes": 5
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19;NH139",
+   "carriageway_km": 4.3,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (फ़ैज़ाबाद रोड)",
+   "carriageway_km": 4.3,
+   "ways": 3,
+   "lanes": {
+    "2": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30;NH35",
+   "carriageway_km": 4.2,
+   "ways": 10,
+   "lanes": {
+    "(none)": 10
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Vidyapeeth Lanka Road",
+   "carriageway_km": 4.2,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH319D (Shashtri Bridge)",
+   "carriageway_km": 4.2,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "towards Nautanwa",
+   "carriageway_km": 4.2,
+   "ways": 1,
+   "lanes": {
+    "4": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH128C",
+   "carriageway_km": 4.2,
+   "ways": 2,
+   "lanes": {
+    "2": 1,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "GT Road Flyover",
+   "carriageway_km": 4.0,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH33",
+   "carriageway_km": 3.9,
+   "ways": 4,
+   "lanes": {
+    "4": 1,
+    "2": 2,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (APJ Abdul Kalam Path)",
+   "carriageway_km": 3.9,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH74 (BLW Road)",
+   "carriageway_km": 3.7,
+   "ways": 1,
+   "lanes": {
+    "4": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Jawaharlal Nehru Road)",
+   "carriageway_km": 3.7,
+   "ways": 13,
+   "lanes": {
+    "(none)": 13
+   },
+   "oneway": {
+    "yes": 13
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH527D",
+   "carriageway_km": 3.6,
+   "ways": 7,
+   "lanes": {
+    "2": 4,
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH25 (Hardoi Road)",
+   "carriageway_km": 3.5,
+   "ways": 7,
+   "lanes": {
+    "2": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH67",
+   "carriageway_km": 3.4,
+   "ways": 8,
+   "lanes": {
+    "(none)": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH322",
+   "carriageway_km": 3.4,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Purushottamdas Tandon Marg",
+   "carriageway_km": 3.4,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Makbul Alan Road",
+   "carriageway_km": 3.3,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Madan Mohan Malviya Road",
+   "carriageway_km": 3.3,
+   "ways": 8,
+   "lanes": {
+    "(none)": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Nai Sarak Road",
+   "carriageway_km": 3.3,
+   "ways": 12,
+   "lanes": {
+    "(none)": 12
+   },
+   "oneway": {
+    "yes": 12
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (Patne - Gaya Road)",
+   "carriageway_km": 3.3,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31 (Gautam Buddha Rajpath Road)",
+   "carriageway_km": 3.1,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Bhitauli Flyover)",
+   "carriageway_km": 3.1,
+   "ways": 7,
+   "lanes": {
+    "(none)": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH74 (Mandua Dih Road)",
+   "carriageway_km": 3.0,
+   "ways": 4,
+   "lanes": {
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH05 (Vishnupura Road)",
+   "carriageway_km": 2.9,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Raja Bazar Road",
+   "carriageway_km": 2.8,
+   "ways": 8,
+   "lanes": {
+    "(none)": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Rathyatra Mahmoorganj Road",
+   "carriageway_km": 2.8,
+   "ways": 3,
+   "lanes": {
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (New Koilwar Bridge)",
+   "carriageway_km": 2.8,
+   "ways": 6,
+   "lanes": {
+    "6": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Marine Drive",
+   "carriageway_km": 2.8,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH35 (Meja Road)",
+   "carriageway_km": 2.7,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH128;330;731",
+   "carriageway_km": 2.6,
+   "ways": 9,
+   "lanes": {
+    "2": 4,
+    "(none)": 5
+   },
+   "oneway": {
+    "yes": 9
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19 (Varanasi Bypass Expressway - Vishwa Sundari Bridge)",
+   "carriageway_km": 2.6,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH119A",
+   "carriageway_km": 2.6,
+   "ways": 2,
+   "lanes": {
+    "2": 1,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31 (Kautilya Kon Road)",
+   "carriageway_km": 2.4,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH05 (Taulihawa Road)",
+   "carriageway_km": 2.4,
+   "ways": 14,
+   "lanes": {
+    "(none)": 10,
+    "2": 4
+   },
+   "oneway": {
+    "yes": 14
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (Flyover)",
+   "carriageway_km": 2.4,
+   "ways": 9,
+   "lanes": {
+    "2": 9
+   },
+   "oneway": {
+    "yes": 9
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH35 (Mirzapur Bypass)",
+   "carriageway_km": 2.3,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Sultanpur Road",
+   "carriageway_km": 2.3,
+   "ways": 4,
+   "lanes": {
+    "2": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "BHU DLW Road",
+   "carriageway_km": 2.2,
+   "ways": 4,
+   "lanes": {
+    "2": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH730",
+   "carriageway_km": 2.2,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Arjungunj-Cantonment Flyover",
+   "carriageway_km": 2.1,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH230 (Hardoi Road)",
+   "carriageway_km": 2.1,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH527C",
+   "carriageway_km": 2.0,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Rajendra Path",
+   "carriageway_km": 2.0,
+   "ways": 2,
+   "lanes": {
+    "4": 1,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27;NH28",
+   "carriageway_km": 1.9,
+   "ways": 7,
+   "lanes": {
+    "2": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Raja Moti Chand Road",
+   "carriageway_km": 1.9,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (Matiyari Flyover)",
+   "carriageway_km": 1.9,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Bihta - Daniyawam- Sarmera Road",
+   "carriageway_km": 1.9,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH227A",
+   "carriageway_km": 1.9,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Neora Road",
+   "carriageway_km": 1.7,
+   "ways": 10,
+   "lanes": {
+    "2": 10
+   },
+   "oneway": {
+    "yes": 10
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Station Road Flyover",
+   "carriageway_km": 1.7,
+   "ways": 4,
+   "lanes": {
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (Chiriya Taar overbridge)",
+   "carriageway_km": 1.7,
+   "ways": 9,
+   "lanes": {
+    "2": 9
+   },
+   "oneway": {
+    "yes": 9
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH-27 (Mehsi Mejor Road)",
+   "carriageway_km": 1.7,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Mehsi Road",
+   "carriageway_km": 1.7,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (Patna - Gaya - Dobhi Rd)",
+   "carriageway_km": 1.7,
+   "ways": 6,
+   "lanes": {
+    "2": 3,
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "University Road",
+   "carriageway_km": 1.7,
+   "ways": 3,
+   "lanes": {
+    "(none)": 1,
+    "2": 2
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Polytechnic Flyover)",
+   "carriageway_km": 1.6,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Faizabad Road)",
+   "carriageway_km": 1.6,
+   "ways": 4,
+   "lanes": {
+    "2": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Ring Road Flyover)",
+   "carriageway_km": 1.6,
+   "ways": 7,
+   "lanes": {
+    "2": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Shah Mina Road",
+   "carriageway_km": 1.6,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Alopibagh Flyover",
+   "carriageway_km": 1.6,
+   "ways": 7,
+   "lanes": {
+    "(none)": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH230 (Lalabagh Railway Crossing Flyover)",
+   "carriageway_km": 1.6,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "GE Road",
+   "carriageway_km": 1.5,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH227A (Rajendra Path)",
+   "carriageway_km": 1.5,
+   "ways": 7,
+   "lanes": {
+    "2": 4,
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH74 (Chunar Road)",
+   "carriageway_km": 1.5,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH727H",
+   "carriageway_km": 1.5,
+   "ways": 3,
+   "lanes": {
+    "2": 2,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH54",
+   "carriageway_km": 1.5,
+   "ways": 7,
+   "lanes": {
+    "(none)": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Fraser Road",
+   "carriageway_km": 1.5,
+   "ways": 5,
+   "lanes": {
+    "(none)": 5
+   },
+   "oneway": {
+    "yes": 5
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19;NH731A (Allahabad Bypass Expressway)",
+   "carriageway_km": 1.4,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH731;NH230 (Sultanpur Road)",
+   "carriageway_km": 1.4,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27;NH30 (Ahimamau Flyover)",
+   "carriageway_km": 1.4,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Purushottamdas Tandon Marg Flyover",
+   "carriageway_km": 1.4,
+   "ways": 4,
+   "lanes": {
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Lucknow Railway Flyover",
+   "carriageway_km": 1.3,
+   "ways": 6,
+   "lanes": {
+    "2": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH98",
+   "carriageway_km": 1.3,
+   "ways": 3,
+   "lanes": {
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Gol Market Flyover",
+   "carriageway_km": 1.3,
+   "ways": 7,
+   "lanes": {
+    "2": 7
+   },
+   "oneway": {
+    "yes": 7
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Teliyabagh Road",
+   "carriageway_km": 1.3,
+   "ways": 4,
+   "lanes": {
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31 (Flyover)",
+   "carriageway_km": 1.2,
+   "ways": 8,
+   "lanes": {
+    "(none)": 8
+   },
+   "oneway": {
+    "yes": 8
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (New Bypass Bridge)",
+   "carriageway_km": 1.2,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27 (Faizabad Road Flyover)",
+   "carriageway_km": 1.1,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH40 (Mohan Road)",
+   "carriageway_km": 1.0,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Faizabad Road Flyover",
+   "carriageway_km": 1.0,
+   "ways": 4,
+   "lanes": {
+    "2": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22;33",
+   "carriageway_km": 1.0,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "R Block Road Flyover",
+   "carriageway_km": 0.9,
+   "ways": 5,
+   "lanes": {
+    "(none)": 4,
+    "2": 1
+   },
+   "oneway": {
+    "yes": 5
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Premchand Road",
+   "carriageway_km": 0.9,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "APJ Abdul Kalam Path",
+   "carriageway_km": 0.9,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Raebarelli Road",
+   "carriageway_km": 0.9,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH98 (Airport Road)",
+   "carriageway_km": 0.9,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH25 (Khun Khun Ji Road)",
+   "carriageway_km": 0.9,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Birchand Patel Path (Gardner Road))",
+   "carriageway_km": 0.8,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH94",
+   "carriageway_km": 0.7,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Chiriya Taar overbridge)",
+   "carriageway_km": 0.7,
+   "ways": 9,
+   "lanes": {
+    "2": 6,
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 9
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH335",
+   "carriageway_km": 0.7,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH727BB (Gorakhpur Airport Road)",
+   "carriageway_km": 0.7,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (Kankarbagh Main Road)",
+   "carriageway_km": 0.7,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Mehsi Bus stand flyover Bridge",
+   "carriageway_km": 0.7,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH-27 (Mehsi Bus stand flyover Bridge)",
+   "carriageway_km": 0.7,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Outer Ring Road",
+   "carriageway_km": 0.6,
+   "ways": 3,
+   "lanes": {
+    "3": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH25",
+   "carriageway_km": 0.6,
+   "ways": 4,
+   "lanes": {
+    "2": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Gorakhnath Flyover",
+   "carriageway_km": 0.6,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (Flyover)",
+   "carriageway_km": 0.6,
+   "ways": 5,
+   "lanes": {
+    "2": 3,
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 5
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Raja Sir Motichand Road",
+   "carriageway_km": 0.6,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH120 (Old Bridge)",
+   "carriageway_km": 0.6,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Malaviya Road",
+   "carriageway_km": 0.5,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22 (Manpur Road)",
+   "carriageway_km": 0.5,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Bhattacharya Road)",
+   "carriageway_km": 0.5,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Dak Bunglow Road)",
+   "carriageway_km": 0.4,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Rajendra Path)",
+   "carriageway_km": 0.4,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Makhdumpur-Masauhri-Pothi Road",
+   "carriageway_km": 0.4,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Rajghat Bridge",
+   "carriageway_km": 0.4,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Sanskrit University Road",
+   "carriageway_km": 0.4,
+   "ways": 6,
+   "lanes": {
+    "(none)": 6
+   },
+   "oneway": {
+    "yes": 6
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Faizabad-Sultanpur road",
+   "carriageway_km": 0.4,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH28;NH730",
+   "carriageway_km": 0.4,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Jawaharlal Nehru Road Flyover",
+   "carriageway_km": 0.4,
+   "ways": 2,
+   "lanes": {
+    "2": 1,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH64",
+   "carriageway_km": 0.3,
+   "ways": 4,
+   "lanes": {
+    "2": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (kankarbagh main road)",
+   "carriageway_km": 0.3,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "New Varuna Bridge",
+   "carriageway_km": 0.3,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Station Road Flyover)",
+   "carriageway_km": 0.3,
+   "ways": 3,
+   "lanes": {
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH82",
+   "carriageway_km": 0.3,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH31 (Sarnath Road)",
+   "carriageway_km": 0.3,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Polytechnic Chauraha",
+   "carriageway_km": 0.2,
+   "ways": 3,
+   "lanes": {
+    "(none)": 1,
+    "2": 2
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH30 (Kukrail Bridge)",
+   "carriageway_km": 0.2,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "West Gandhi Maidan Marg",
+   "carriageway_km": 0.2,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH25 (Kamla Nehru Marg)",
+   "carriageway_km": 0.2,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH94 (Muratganj Bharwari Road)",
+   "carriageway_km": 0.2,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH17",
+   "carriageway_km": 0.2,
+   "ways": 2,
+   "lanes": {
+    "2": 1,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "F198 (Bypass)",
+   "carriageway_km": 0.2,
+   "ways": 3,
+   "lanes": {
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH30A (Maya-Tanda Road)",
+   "carriageway_km": 0.2,
+   "ways": 3,
+   "lanes": {
+    "2": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH20;NH431",
+   "carriageway_km": 0.2,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH119",
+   "carriageway_km": 0.2,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (Mithapur karbigahiya flyover)",
+   "carriageway_km": 0.2,
+   "ways": 3,
+   "lanes": {
+    "(none)": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH122 (APJ Abdul Kalam Path)",
+   "carriageway_km": 0.1,
+   "ways": 2,
+   "lanes": {
+    "2": 1,
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Chowka Ghat bridge",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Central Jail Road",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Chiriya Taar overbridge",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH49",
+   "carriageway_km": 0.1,
+   "ways": 3,
+   "lanes": {
+    "(none)": 2,
+    "2": 1
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Mahatma Gandhi Road Underpass",
+   "carriageway_km": 0.1,
+   "ways": 3,
+   "lanes": {
+    "2": 3
+   },
+   "oneway": {
+    "yes": 3
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH52",
+   "carriageway_km": 0.1,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "F198",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (Chitkohra Golumbar)",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Alambagh Chowraha",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH931A",
+   "carriageway_km": 0.1,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH87 (Gyanpur-Bhadohi Road)",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Bhulanpur Marg",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Sikander Bagh Chauraha",
+   "carriageway_km": 0.1,
+   "ways": 4,
+   "lanes": {
+    "(none)": 4
+   },
+   "oneway": {
+    "yes": 4
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22;NH120",
+   "carriageway_km": 0.1,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "SH13",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH7 (Mirzapur - Varanasi Road)",
+   "carriageway_km": 0.1,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Ara-Buxar Road)",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "H02 (Bypass)",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Old(NH-28)",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH922 (Station Road)",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "(none)": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Ara-Buxar Road",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH330A (Fatehganj - Chowk - Naka road)",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Chitkohara Flyover",
+   "carriageway_km": 0.0,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH22NH;31",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH139 (Dhanush Setu Flyover)",
+   "carriageway_km": 0.0,
+   "ways": 2,
+   "lanes": {
+    "2": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Guru Nanak Road",
+   "carriageway_km": 0.0,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "Manduadih Flyover",
+   "carriageway_km": 0.0,
+   "ways": 2,
+   "lanes": {
+    "(none)": 2
+   },
+   "oneway": {
+    "yes": 2
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH27:NH30 (Faizabad Road)",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  },
+  {
+   "kind": "divided",
+   "name": "NH19;139",
+   "carriageway_km": 0.0,
+   "ways": 1,
+   "lanes": {
+    "2": 1
+   },
+   "oneway": {
+    "yes": 1
+   }
+  }
+ ]
+}

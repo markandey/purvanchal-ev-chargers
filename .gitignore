@@ -3,3 +3,4 @@ test-results/
 playwright-report/
 tools/
 *.log
+research/osm_highlight_raw.json

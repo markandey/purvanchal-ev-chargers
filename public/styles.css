@@ -89,3 +89,26 @@ body.sheet-open #fab{bottom:calc(58vh + 12px)}
 #manage-ops .opchip{box-shadow:none;padding:8px 12px}
 #nearby-list .km small{display:block;font-weight:500;font-size:11px;color:var(--mut);text-align:right}
 #nearest-card .dist{font-size:13px}
+
+#legend i.ln{width:16px;height:5px;border-radius:2px;background:#FFD400;box-shadow:0 0 0 1.5px #8a6d00}
+#legend-hw.off{opacity:.45;text-decoration:line-through}
+.opchip.hw .ck{color:#a37f00}
+
+.acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.acts .act{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid #d1d5db;background:#fff;color:#065f46;font-size:13px;font-weight:600;text-decoration:none}
+.acts .act.dir{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.acts .act.call{background:#0b7a4d;border-color:#0b7a4d;color:#fff}
+#nearest-card .acts{margin-top:6px}
+
+#opbar{flex-wrap:wrap;max-width:calc(100vw - 70px)}
+#chip-trip.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+#tripbar{position:fixed;left:8px;right:64px;top:calc(100px + var(--safe-t));display:flex;gap:6px;align-items:center;z-index:5;background:rgba(255,255,255,.96);border-radius:12px;padding:6px 8px;box-shadow:0 2px 8px rgba(0,0,0,.14);font-size:12px}
+#tripbar .trip-info-btn{flex:1;min-width:0;border:0;background:transparent;text-align:left;font-size:12px;font-weight:600;color:#1e3a8a;padding:2px}
+#tripbar .bufs{display:flex;gap:3px;align-items:center}
+#tripbar .bufs button{border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:3px 7px;font-size:12px}
+#tripbar .bufs button.sel{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+#trip-dest{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;margin:4px 0 10px}
+.tag.trip{background:#1d4ed8}
+#tripbar[hidden]{display:none}
+.opchip.hw .sw{display:inline-block;width:16px;height:5px;border-radius:2px;background:#FFD400;box-shadow:0 0 0 1.5px #8a6d00;margin-right:5px;vertical-align:middle}
+.opchip.hw.off .sw{opacity:.4}

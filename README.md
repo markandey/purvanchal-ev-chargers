@@ -14,6 +14,9 @@ An **offline-first Progressive Web App** that shows public EV charging stations 
 - **Updates** – the service worker fetches the page, app code, styles and charger list from the network first (4 s timeout, then cache) and precaches with the HTTP cache bypassed. The app checks for a new version on load and whenever it comes back to the foreground, and reloads once when the new version takes over. The ⚙ panel shows the app version, build time and charger count.
 - **Road distance when online (hybrid)** – after locating, the app asks the public OSRM demo server (`router.project-osrm.org`, table service) once for driving distance and time to the ~10 closest visible chargers. The NEAREST card then shows e.g. "7.8 km by road · 9 min" with "(6.2 km straight)" underneath, and the nearest charger is chosen by road distance. Results are cached per ~100 m location; a new request is made only after moving more than 300 m or when the visible charger set changes (debounced, 5 s timeout). Offline, or if the request fails, distances fall back to straight-line, shown with "~" and a "straight-line (offline)" note. No routes or navigation are drawn.
   - *Caveat:* the public OSRM demo server is a best-effort service with a usage policy (fair use, no heavy traffic) and no uptime guarantee; it is only called for the user's own location, at most once per significant move. Your location is sent to that server when online.
+- **Highlighted highways** – the **Highways** chip (with a yellow line swatch, so it doubles as the legend on phones) shows or hides a yellow highlight, saved on the device. It covers the **Purvanchal Expressway** (Lucknow → near Ghazipur), **NH 24** as currently tagged in OpenStreetMap (Sonauli on the Nepal border → Gorakhpur → Mau → Ghazipur → Chandauli, plus the part of the Lucknow Outer Ring Road tagged NH 24), and **divided highways** (dual carriageways mapped as separate one-way carriageways: motorway/trunk/primary with `oneway=yes`, plus one-way secondary roads with an NH/SH ref; connected groups under 2 km and 1-lane one-way stretches are left out). Both carriageways of a divided road are drawn. Tap a highlighted road to see its name. The geometry is bundled as `public/data/highlight-roads.geojson` (about 0.4 MB) and cached by the service worker, so it works offline and needs no map re-download; it comes with the app update. Data © OpenStreetMap contributors (ODbL), from `scripts/fetch_highlight_roads.sh` (Overpass) and `scripts/build_highlight_roads.py`.
+- **One-tap charger actions** – the charger popup and the NEAREST card have **Directions** (opens Google Maps directions to the charger; on iPhone it opens the Google Maps app if installed), **Call** (only when the data has a phone number: 127 of 511 chargers, mostly operator helplines) and **Open app** for Tata Power EZ Charge, Jio-bp pulse, HPCL (HP eCharge app), BPCL (eDrive BPCL app), ChargeZone and Statiq. The link goes to the App Store on iPhone/iPad and to Google Play otherwise; other operators get no app button.
+- **Trip: chargers along a route** – the **Trip** chip lets you pick a destination (Lucknow, Varanasi, Prayagraj, Patna, Ayodhya, Azamgarh, Gorakhpur, Ghazipur, Ballia, Jaunpur). Online, the driving route is fetched from OSRM (route service), starting at your location if known, otherwise at Mau. A faint blue line shows the route (no turn-by-turn), and the map and list show only visible chargers within a corridor of 1, 3 (default), 5 or 10 km around it, in order along the route, with km from the start and distance off the route. ✕ on the trip bar clears the trip. Offline, the app uses saved routes from Mau (`public/data/trip-routes.json`, precomputed by `scripts/build_trip_routes.py`) and says so; if you are not near Mau it also notes that the route starts from Mau.
 - **Nearest charger** – the nearest *visible* charger is highlighted in orange on the map with a "NEAREST" card; a list below shows nearby chargers sorted by straight-line distance (and direction). Tap any item to fly to it and see details. *No routing / navigation by design.*
 - **Curate your list** – ☰ opens *Manage chargers*: search, tick/untick to show/hide, *Show all*, *Hide all* (applies to the current search results), *Reset*. You can also hide a charger from its popup. Hidden chargers disappear from the map and are ignored for "nearest". Saved in `localStorage` on the device. (2 stations reported as no longer active are hidden by default.)
 - **Installable** – manifest + icons. On iPhone: Safari → Share → *Add to Home Screen*.
@@ -53,6 +56,10 @@ npm install
 python3 scripts/fetch_zevvy.py
 # 3. merge research files in research/ into public/data/chargers.json (applies the DC-fast filter)
 python3 scripts/build_chargers.py
+# 3b. highlighted highways (Overpass -> public/data/highlight-roads.geojson)
+./scripts/fetch_highlight_roads.sh && python3 scripts/build_highlight_roads.py
+# 3c. saved trip routes from Mau (OSRM, 10 requests)
+python3 scripts/build_trip_routes.py
 # 4. regenerate the service worker precache list + map.json
 node scripts/build-site.mjs
 ```
@@ -71,6 +78,6 @@ npx playwright test                # map renders, markers, nearest (mock Mau), h
 Deployment: GitHub Actions (`.github/workflows/pages.yml`) publishes the `public/` folder to GitHub Pages on every push to `main`.
 
 ## Limitations
-- Distances are straight-line, not road distance.
+- Distances are road distances only for the ~10 closest chargers and only when online; otherwise they are straight-line (marked "~").
 - Map detail stops at zoom 13 (beyond that it is magnified); building outlines and the smallest lanes are not included, to keep the download small.
 - Charger availability, pricing and live status are not shown (no live API).

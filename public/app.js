@@ -68,7 +68,16 @@
   function saveOps() { localStorage.setItem(OP_KEY, JSON.stringify([...state.hiddenOps])); }
   const opHidden = (c) => { const g = opGroup(c); return !!g && state.hiddenOps.has(g.key); };
   // a charger is shown only if it was not hidden individually AND its operator group is not switched off
-  const visible = () => state.chargers.filter((c) => !state.hidden.has(c.id) && !opHidden(c));
+  const baseVisible = () => state.chargers.filter((c) => !state.hidden.has(c.id) && !opHidden(c));
+  let corridorCache = { key: null, list: [] };
+  function tripCorridor() {
+    if (!trip.dest || !trip.route) return null;
+    const vis = baseVisible();
+    const key = trip.seq + '|' + trip.buffer + '|' + vis.length + '|' + vis.map((c) => c.id).join(',');
+    if (corridorCache.key !== key) corridorCache = { key, list: corridor(trip.route.coords, vis, trip.buffer) };
+    return corridorCache.list;
+  }
+  const visible = () => { const cor = tripCorridor(); return cor ? cor.map((x) => x.c) : baseVisible(); };
   function renderOpChips() {
     for (const g of OP_GROUPS) {
       const n = state.chargers.filter((c) => opGroup(c) === g).length;
@@ -113,6 +122,213 @@
     await new Promise((res) => map.on('load', res));
   }
 
+  // ---------- highlighted highways (Purvanchal Expressway, NH 24, divided highways) ----------
+  const HW_KEY = 'pev-highways-v1';
+  function loadHighways() { try { return localStorage.getItem(HW_KEY) !== '0'; } catch (e) { return true; } }
+  function renderHighwayChip() {
+    const on = state.highwaysOn;
+    const b = $('#chip-highways'); if (!b) return;
+    b.classList.toggle('off', !on);
+    b.setAttribute('aria-pressed', String(on));
+    b.innerHTML = '<i class="sw" aria-hidden="true"></i><span class="ck">' + (on ? '✓' : '✕') + '</span> Highways' + (on ? '' : ' <span class="st">hidden</span>');
+    b.title = (on ? 'Hide' : 'Show') + ' highlighted highways (Purvanchal Expressway, NH 24, divided highways)';
+    const lg = $('#legend-hw'); if (lg) lg.classList.toggle('off', !on);
+    for (const l of ['highlight-casing', 'highlight-line']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+  }
+  function toggleHighways() {
+    state.highwaysOn = !state.highwaysOn;
+    try { localStorage.setItem(HW_KEY, state.highwaysOn ? '1' : '0'); } catch (e) {}
+    renderHighwayChip();
+    toast(state.highwaysOn ? 'Highlighted highways shown' : 'Highlighted highways hidden');
+  }
+  async function addHighlightRoads() {
+    let gj = null;
+    try { gj = await fetch('data/highlight-roads.geojson').then((r) => (r.ok ? r.json() : null)); } catch (e) { gj = null; }
+    if (!gj) return;
+    state.highlight = gj;
+    map.addSource('highlight', { type: 'geojson', data: gj });
+    // above the road/bridge layers, below labels (first label layer is address_label) and charger markers
+    const before = map.getLayer('address_label') ? 'address_label' : (map.getLayer('chargers') ? 'chargers' : undefined);
+    const vis = state.highwaysOn ? 'visible' : 'none';
+    map.addLayer({
+      id: 'highlight-casing', type: 'line', source: 'highlight', layout: { 'line-join': 'round', 'line-cap': 'round', visibility: vis },
+      paint: { 'line-color': '#8a6d00', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 2.6, 9, 4, 12, 7, 15, 12] }
+    }, before);
+    map.addLayer({
+      id: 'highlight-line', type: 'line', source: 'highlight', layout: { 'line-join': 'round', 'line-cap': 'round', visibility: vis },
+      paint: { 'line-color': '#FFD400', 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.4, 9, 2.4, 12, 4.5, 15, 8] }
+    }, before);
+    renderHighwayChip();
+    // tap a highlighted road (when no charger is under the finger) to see its name
+    map.on('click', (e) => {
+      if (!state.highwaysOn || !map.getLayer('highlight-line')) return;
+      const pad = 6, bb = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+      if (map.queryRenderedFeatures(bb, { layers: ['chargers', 'nearest-dot'].filter((l) => map.getLayer(l)) }).length) return;
+      const hit = map.queryRenderedFeatures(bb, { layers: ['highlight-line'] })[0];
+      if (!hit) return;
+      const pr = hit.properties;
+      const label = pr.kind === 'divided' ? pr.name + ' · divided highway' : pr.name;
+      if (popup) popup.remove();
+      popup = new maplibregl.Popup({ offset: 6, closeButton: true, maxWidth: '240px' }).setLngLat(e.lngLat)
+        .setHTML('<div class="pop"><b>' + esc(label) + '</b><div class="kv muted small">Highlighted highway · © OpenStreetMap</div></div>').addTo(map);
+    });
+  }
+
+  // ---------- one-tap charger actions: Directions / Call / Open app ----------
+  const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // Official store listings, checked 13 Dec 2026 (App Store IN via iTunes lookup, Play Store page titles).
+  const OPERATOR_APPS = [
+    { test: (s) => /tata\s*power|tata\s*ez/i.test(s), label: 'Tata Power EZ Charge', ios: 'https://apps.apple.com/in/app/tata-power-ez-charge/id1496350476', android: 'https://play.google.com/store/apps/details?id=com.tatapower.evapp' },
+    { test: (s) => /jio\s*-?\s*bp/i.test(s), label: 'Jio-bp pulse', ios: 'https://apps.apple.com/in/app/jio-bp-pulse-charge-pro/id6503143542', android: 'https://play.google.com/store/apps/details?id=com.jiobp.pulse_charge' },
+    { test: (s) => /hpcl|hindustan petroleum|hp\s*e-?charge|hp\s*pay/i.test(s), label: 'HP eCharge', ios: 'https://apps.apple.com/in/app/hp-echarge/id6446473854', android: 'https://play.google.com/store/apps/details?id=com.hpcl.ev' },
+    { test: (s) => /bpcl|bharat petroleum|edrive/i.test(s), label: 'BPCL eDrive', ios: 'https://apps.apple.com/in/app/edrive-bpcl/id6502164392', android: 'https://play.google.com/store/apps/details?id=com.edrive.bpcl' },
+    { test: (s) => /charge\s*zone/i.test(s), label: 'ChargeZone', ios: 'https://apps.apple.com/in/app/chargezone-ev-charging-india/id1627426498', android: 'https://play.google.com/store/apps/details?id=com.chargezone' },
+    { test: (s) => /statiq/i.test(s), label: 'Statiq', ios: 'https://apps.apple.com/in/app/statiq-ev-charging-stations/id1520534378', android: 'https://play.google.com/store/apps/details?id=com.statiq' }
+  ];
+  function operatorApp(c) {
+    const s = (c.operator || '') + ' ' + (c.name || '');
+    // "Not stated" operators: fall back to the name only if it names the operator clearly
+    return OPERATOR_APPS.find((a) => a.test(s)) || null;
+  }
+  function realPhone(c) {
+    const p = String(c.phone || '').trim();
+    const digits = p.replace(/\D/g, '');
+    if (digits.length < 10 || digits.length > 13) return null;
+    if (/^(\d)\1+$/.test(digits)) return null; // 0000000000 etc.
+    return { text: p, tel: (p.startsWith('+') ? '+' : '') + digits };
+  }
+  const directionsUrl = (c) => 'https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lon;
+  function actionsHTML(c) {
+    if (!c) return '';
+    const ph = realPhone(c), app = operatorApp(c);
+    return '<div class="acts" data-id="' + esc(c.id) + '">' +
+      '<a class="act dir" href="' + esc(directionsUrl(c)) + '" target="_blank" rel="noopener" data-act="directions">Directions</a>' +
+      (ph ? '<a class="act call" href="tel:' + esc(ph.tel) + '" data-act="call" title="' + esc(ph.text) + '">Call</a>' : '') +
+      (app ? '<a class="act app" href="' + esc(IS_IOS ? app.ios : app.android) + '" target="_blank" rel="noopener" data-act="app" title="Open ' + esc(app.label) + ' in the ' + (IS_IOS ? 'App Store' : 'Play Store') + '">Open app</a>' : '') +
+      '</div>';
+  }
+
+  // ---------- Trip: chargers along a corridor ----------
+  const trip = { dest: null, buffer: 3, route: null, loading: false, seq: 0 };
+  const TRIP_BUFFERS = [1, 3, 5, 10];
+  Object.defineProperty(state, 'trip', { get: () => ({ dest: trip.dest && trip.dest.key, buffer: trip.buffer, route: trip.route }) });
+  async function loadTripRoutes() {
+    if (state.tripRoutes) return state.tripRoutes;
+    try { state.tripRoutes = await fetch('data/trip-routes.json').then((r) => (r.ok ? r.json() : null)); } catch (e) { state.tripRoutes = null; }
+    return state.tripRoutes;
+  }
+  // local equirectangular projection around the route (km)
+  function projector(lat0) {
+    const kx = 111.320 * Math.cos(lat0 * Math.PI / 180), ky = 110.574;
+    return (lon, lat) => [lon * kx, lat * ky];
+  }
+  // distance from point to segment, and fraction along the segment
+  function segDist(p, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const x = a[0] + t * dx, y = a[1] + t * dy;
+    return { d: Math.hypot(p[0] - x, p[1] - y), t };
+  }
+  function corridor(coords, chargers, bufferKm) {
+    if (!coords || coords.length < 2) return [];
+    const pr = projector(coords[0][1]);
+    const pts = coords.map((c) => pr(c[0], c[1]));
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const out = [];
+    for (const c of chargers) {
+      const p = pr(c.lon, c.lat);
+      let best = Infinity, along = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const s = segDist(p, pts[i - 1], pts[i]);
+        if (s.d < best) { best = s.d; along = cum[i - 1] + s.t * (cum[i] - cum[i - 1]); }
+      }
+      if (best <= bufferKm) out.push({ c, along, off: best });
+    }
+    out.sort((a, b) => a.along - b.along);
+    out.total = cum[cum.length - 1];
+    return out;
+  }
+  function drawTripRoute() {
+    const src = map.getSource('trip');
+    if (!src) return;
+    src.setData(trip.route ? { type: 'Feature', geometry: { type: 'LineString', coordinates: trip.route.coords }, properties: {} } : empty);
+  }
+  function renderTripBar() {
+    const bar = $('#tripbar'); if (!bar) return;
+    bar.hidden = !trip.dest;
+    const chip = $('#chip-trip');
+    if (chip) { chip.classList.toggle('on', !!trip.dest); chip.setAttribute('aria-pressed', String(!!trip.dest)); }
+    if (!trip.dest) return;
+    const r = trip.route;
+    let txt = trip.loading ? 'Getting route…' : !r ? 'Route unavailable' :
+      r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + ' · ' + (trip._n || 0) + ' chargers within ' + trip.buffer + ' km';
+    if (r && r.note) txt += ' · ' + r.note;
+    $('#trip-info').textContent = txt;
+    document.querySelectorAll('#tripbar [data-buf]').forEach((b) => b.classList.toggle('sel', +b.dataset.buf === trip.buffer));
+  }
+  async function osrmRoute(a, b) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const url = 'https://router.project-osrm.org/route/v1/driving/' + a[0].toFixed(5) + ',' + a[1].toFixed(5) + ';' + b[0].toFixed(5) + ',' + b[1].toFixed(5) + '?overview=full&geometries=geojson';
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) return null;
+      const d = await res.json();
+      if (d.code !== 'Ok' || !d.routes || !d.routes[0]) return null;
+      return d.routes[0];
+    } catch (e) { return null; } finally { clearTimeout(t); }
+  }
+  async function setTrip(key) {
+    const data = await loadTripRoutes();
+    const dest = data && data.destinations.find((d) => d.key === key);
+    if (!dest) { toast('Trip routes not available'); return; }
+    trip.dest = dest;
+    const seq = ++trip.seq;
+    trip.loading = true; renderTripBar();
+    const bundled = () => ({ coords: dest.coordinates, km: dest.km, min: dest.min, from: 'Mau', bundled: true });
+    let route = null;
+    const online = navigator.onLine;
+    if (online) {
+      const start = state.me ? [state.me.lon, state.me.lat] : MAU;
+      const r = await osrmRoute(start, dest.dest);
+      if (seq !== trip.seq) return;
+      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: state.me ? 'Your location' : 'Mau', bundled: false };
+    }
+    if (!route) {
+      route = bundled();
+      const away = state.me && hav(state.me.lat, state.me.lon, 25.94, 83.56) > 2;
+      route.note = (online ? 'saved Mau route (routing unavailable)' : 'saved Mau route (offline)') + (away ? '; starts from Mau, not your location' : '');
+    }
+    trip.route = route; trip.loading = false;
+    if (!map.getSource('trip')) return;
+    drawTripRoute();
+    refreshMapData();
+    // fit route in view above the sheet
+    try {
+      const b = route.coords.reduce((bb, c) => [Math.min(bb[0], c[0]), Math.min(bb[1], c[1]), Math.max(bb[2], c[0]), Math.max(bb[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+      map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: viewPad(20), duration: 600 });
+    } catch (e) {}
+    setSheet(true);
+  }
+  function clearTrip() {
+    trip.seq++; trip.dest = null; trip.route = null; trip.loading = false;
+    drawTripRoute();
+    refreshMapData();
+    toast('Trip cleared');
+  }
+  async function openTripPicker() {
+    const data = await loadTripRoutes();
+    const sel = $('#trip-dest');
+    if (data && sel.options.length <= 1) {
+      for (const d of data.destinations) { const o = document.createElement('option'); o.value = d.key; o.textContent = d.name + ' (' + Math.round(d.km) + ' km from Mau)'; sel.appendChild(o); }
+    }
+    $('#trip-from').textContent = state.me ? 'From your current location when online (saved routes start at Mau and are used offline).' : 'From Mau (tap ◎ first to start from your location when online).';
+    if (trip.dest) sel.value = trip.dest.key;
+    $('#trip-panel').hidden = false;
+  }
+
   function chargerFC() {
     return {
       type: 'FeatureCollection',
@@ -127,10 +343,15 @@
   const empty = { type: 'FeatureCollection', features: [] };
 
   function addLayers() {
+    map.addSource('trip', { type: 'geojson', data: empty });
     map.addSource('chargers', { type: 'geojson', data: chargerFC() });
     map.addSource('nearest', { type: 'geojson', data: empty });
     map.addSource('me', { type: 'geojson', data: empty });
     map.addSource('me-acc', { type: 'geojson', data: empty });
+    map.addLayer({ id: 'trip-route-casing', type: 'line', source: 'trip', layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 5, 12, 9] } });
+    map.addLayer({ id: 'trip-route', type: 'line', source: 'trip', layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#2563eb', 'line-opacity': 0.45, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 3, 12, 6] } });
     map.addLayer({ id: 'me-acc', type: 'fill', source: 'me-acc', paint: { 'fill-color': '#3b82f6', 'fill-opacity': 0.15 } });
     map.addLayer({ id: 'me-acc-line', type: 'line', source: 'me-acc', paint: { 'line-color': '#3b82f6', 'line-opacity': 0.5, 'line-width': 1 } });
     map.addLayer({ id: 'nearest-halo', type: 'circle', source: 'nearest', paint: { 'circle-radius': 18, 'circle-color': '#f97316', 'circle-opacity': 0.25, 'circle-stroke-color': '#f97316', 'circle-stroke-width': 2 } });
@@ -187,6 +408,7 @@
       (d ? '<div class="kv">↔ ' + d + '</div>' : '') +
       (c.notes ? '<div class="kv muted">' + esc(c.notes.join(' ')) + '</div>' : '') +
       '<div class="src">Source: ' + c.sources.map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>').join(', ') + '</div>' +
+      actionsHTML(c) +
       '<button class="btn" data-hide="' + esc(c.id) + '">Hide this charger</button></div>';
     if (popup) popup.remove();
     popup = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat([c.lon, c.lat]).setHTML(html).addTo(map);
@@ -224,7 +446,8 @@
     computeNearest();
     renderNearby();
     scheduleRoad();
-    $('#count-label').textContent = visible().length + ' of ' + state.chargers.length + ' chargers shown';
+    $('#count-label').textContent = trip.dest ? visible().length + ' chargers along trip to ' + trip.dest.name : visible().length + ' of ' + state.chargers.length + ' chargers shown';
+    if (trip.dest) { trip._n = visible().length; renderTripBar(); } else renderTripBar();
     renderOpChips();
   }
   function computeNearest() {
@@ -247,7 +470,25 @@
     }
   }
   const fmtMin = (sec) => { if (sec == null) return ''; const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  function renderTripList() {
+    const cor = tripCorridor() || [];
+    const card = $('#nearest-card');
+    // NEAREST card keeps showing the nearest charger to you (if located); otherwise a trip summary
+    if (!(state.me && state.nearest)) {
+      delete card.dataset.id;
+      card.innerHTML = '<span class="tag trip">TRIP</span><div class="nm">' + esc((trip.route ? trip.route.from : '') + ' → ' + trip.dest.name) + '</div>' +
+        '<div class="muted small">' + cor.length + ' chargers within ' + trip.buffer + ' km of the route</div>';
+    }
+    $('#nearby-head').textContent = cor.length ? 'Chargers along the route, in travel order · km from start · distance off route'
+      : (trip.loading ? 'Getting route…' : 'No visible chargers within ' + trip.buffer + ' km of this route. Try a wider buffer.');
+    $('#nearby-list').innerHTML = cor.map(({ c, along, off }) =>
+      '<li data-id="' + esc(c.id) + '"><span class="dot" style="background:' + COLORS[kind(c)] + '"></span><div class="txt"><div class="nm">' + esc(c.name) + '</div>' +
+      '<div class="sub">' + esc([c.operator, specLine(c), c.city].filter(Boolean).join(' · ')) + '</div></div><span class="km">' +
+      Math.round(along) + ' km<small>' + (off < 1 ? off.toFixed(1) : Math.round(off)) + ' off</small></span></li>').join('');
+  }
+
   function renderNearby() {
+    if (trip.dest && $('#nearby-list')) { renderTripList(); return; }
     const from = state.me ? state.me : (() => { const m = map.getCenter(); return { lat: m.lat, lon: m.lng }; })();
     const rd = state.me ? roadDataFor() : null;
     let list = visible().map((c) => ({ c, d: hav(from.lat, from.lon, c.lat, c.lon), r: rd ? rd.byId[c.id] : null }));
@@ -266,7 +507,7 @@
         ? '(' + fmtKm(state.nearest.straight) + ' straight) · ' + [c.operator, specLine(c)].filter(Boolean).join(' · ')
         : [c.operator, specLine(c)].filter(Boolean).join(' · ') + (state.me ? ' · straight-line' + (navigator.onLine ? '' : ' (offline)') : '');
       card.innerHTML = dist + '<span class="tag">NEAREST</span>' +
-        '<div class="nm">' + esc(c.name) + '</div><div class="muted small">' + esc(sub) + '</div>';
+        '<div class="nm">' + esc(c.name) + '</div><div class="muted small">' + esc(sub) + '</div>' + actionsHTML(c);
     } else {
       delete card.dataset.id;
       card.innerHTML = visible().length ? '<p class="muted" style="margin:0">Tap ◎ to find the nearest charger to you.</p>' : '<p class="muted" style="margin:0">All chargers are hidden. Open ☰ to show some.</p>';
@@ -469,6 +710,14 @@
   function wire() {
     $('#btn-locate').addEventListener('click', locate);
     document.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => toggleOp(b.dataset.op)));
+    $('#chip-highways').addEventListener('click', toggleHighways);
+    $('#chip-trip').addEventListener('click', openTripPicker);
+    $('#trip-close').addEventListener('click', () => ($('#trip-panel').hidden = true));
+    $('#trip-go').addEventListener('click', () => { const k = $('#trip-dest').value; if (!k) { toast('Choose a destination'); return; } $('#trip-panel').hidden = true; setTrip(k); });
+    $('#trip-clear').addEventListener('click', () => { $('#trip-panel').hidden = true; if (trip.dest) clearTrip(); });
+    $('#tripbar-clear').addEventListener('click', clearTrip);
+    $('#tripbar-change').addEventListener('click', openTripPicker);
+    document.querySelectorAll('#tripbar [data-buf]').forEach((b) => b.addEventListener('click', () => { trip.buffer = +b.dataset.buf; refreshMapData(); }));
     $('#btn-manage').addEventListener('click', () => { $('#manage').hidden = false; renderManage(); });
     $('#manage-close').addEventListener('click', () => ($('#manage').hidden = true));
     $('#btn-offline').addEventListener('click', () => { $('#offline').hidden = false; offlineStatus(); });
@@ -493,15 +742,22 @@
       if (dy < -30) setSheet(true); else if (dy > 30) setSheet(false);
     }, { passive: true });
     $('#nearby-list').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) { setSheet(false); openCharger(li.dataset.id, true); } });
-    $('#nearest-card').addEventListener('click', () => { const id = $('#nearest-card').dataset.id; if (id) { setSheet(false); openCharger(id, true); } });
+    $('#nearest-card').addEventListener('click', (e) => { if (e.target.closest('.acts')) return; const id = $('#nearest-card').dataset.id; if (id) { setSheet(false); openCharger(id, true); } });
+    document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('.acts a'); if (a) e.stopPropagation(); });
     $('#btn-list').addEventListener('click', () => {
       if (!state.me && watchId == null) { pendingList = true; locate(); return; }
       setSheet(true);
     });
     if (window.ResizeObserver) new ResizeObserver(layoutChrome).observe($('#sheet'));
+    if (window.ResizeObserver) new ResizeObserver(layoutTripbar).observe($('#opbar'));
     window.addEventListener('resize', layoutChrome);
     window.addEventListener('orientationchange', () => setTimeout(layoutChrome, 300));
     setSheet(false);
+  }
+
+  function layoutTripbar() {
+    const ob = $('#opbar'), tb = $('#tripbar');
+    if (ob && tb) tb.style.top = Math.round(ob.getBoundingClientRect().bottom + 6) + 'px';
   }
 
   // ---------- app updates (service worker) ----------
@@ -554,7 +810,10 @@
     state.sorted = [...state.chargers].sort((a, b) => a.name.localeCompare(b.name));
     state.hidden = loadHidden();
     state.hiddenOps = loadOps();
+    state.highwaysOn = loadHighways();
     addLayers();
+    addHighlightRoads();
+    loadTripRoutes();
     refreshMapData();
     offlineStatus();
     // tapping the map collapses the expanded list

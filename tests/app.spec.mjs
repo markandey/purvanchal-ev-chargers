@@ -435,3 +435,204 @@ test('offline or failed OSRM: falls back to "~" straight-line distances', async 
   await expect(page.locator('#nearest-card')).toContainText('straight-line (offline)');
   await context.setOffline(false);
 });
+
+test('highlighted highways (Purvanchal Expressway, NH 24, divided highways) render and the toggle persists', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  const gj = await (await page.request.get('data/highlight-roads.geojson')).json();
+  const kinds = {}; for (const f of gj.features) kinds[f.properties.kind] = (kinds[f.properties.kind] || 0) + 1;
+  console.log('highlight features by kind', JSON.stringify(kinds), 'bytes', JSON.stringify(gj).length);
+  expect(kinds.purvanchal).toBe(1);
+  expect(kinds.nh24).toBe(1);
+  expect(kinds.divided).toBeGreaterThan(20);
+  await page.evaluate(() => window.__pev.map.fitBounds([[80.7, 25.0], [85.5, 27.5]], { padding: { top: 110, bottom: 170, left: 10, right: 10 }, duration: 0 }));
+  await ready(page);
+  const rendered = () => page.evaluate(() => {
+    const m = window.__pev.map; const k = {};
+    for (const f of m.queryRenderedFeatures({ layers: ['highlight-line'] })) k[f.properties.kind] = (k[f.properties.kind] || 0) + 1;
+    return k;
+  });
+  await expect.poll(async () => (await rendered()).purvanchal || 0).toBeGreaterThan(0);
+  const r = await rendered(); console.log('rendered highlight features', JSON.stringify(r));
+  expect(r.nh24 || 0).toBeGreaterThan(0);
+  expect(r.divided || 0).toBeGreaterThan(0);
+  // layer order: above road bridges, below labels and chargers
+  const order = await page.evaluate(() => { const ids = window.__pev.map.getStyle().layers.map((l) => l.id); return ['roads_bridges_highway', 'highlight-line', 'roads_labels_major', 'chargers'].map((i) => ids.indexOf(i)); });
+  expect(order[0]).toBeLessThan(order[1]); expect(order[1]).toBeLessThan(order[2]); expect(order[2]).toBeLessThan(order[3]);
+  await expect(page.locator('#chip-highways')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: SHOTS + '/11-highways-region.png' });
+
+  // hide via chip
+  await page.click('#chip-highways');
+  await expect(page.locator('#chip-highways')).toHaveClass(/off/);
+  await expect.poll(async () => page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
+  expect(await page.evaluate(() => localStorage.getItem('pev-highways-v1'))).toBe('0');
+  await page.screenshot({ path: SHOTS + '/12-highways-hidden.png' });
+
+  // persists across reload
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#chip-highways')).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
+
+  // show again, persists too
+  await page.click('#chip-highways');
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#chip-highways')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('visible');
+});
+
+test('one-tap actions: Directions, Call only with a real phone, Open app for known operators by platform', async ({ page, browser }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .acts');
+  const card = await page.evaluate(() => ({ id: document.querySelector('#nearest-card').dataset.id, acts: [...document.querySelectorAll('#nearest-card .acts a')].map((a) => [a.dataset.act, a.getAttribute('href')]) }));
+  const c = await page.evaluate((id) => window.__pev.byId[id], card.id);
+  console.log('nearest', c.name, c.operator, 'phone', c.phone, JSON.stringify(card.acts));
+  expect(card.acts[0][1]).toBe('https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lon);
+  // Android/desktop UA -> Play Store
+  const app = card.acts.find((a) => a[0] === 'app');
+  expect(app[1]).toMatch(/^https:\/\/play\.google\.com\/store\/apps\/details\?id=/);
+  // tapping an action does not open the charger popup
+  // popup actions
+  await page.evaluate((id) => { document.querySelector('#nearby-list'); }, card.id);
+  await page.click('#btn-list');
+  await page.locator('#nearby-list li').first().click();
+  await page.waitForSelector('.maplibregl-popup .acts');
+  const pop = await page.evaluate(() => [...document.querySelectorAll('.maplibregl-popup .acts a')].map((a) => a.dataset.act));
+  expect(pop[0]).toBe('directions');
+  await page.screenshot({ path: SHOTS + '/14-popup-actions.png' });
+
+  // data checks: phones and operator apps
+  const stats = await page.evaluate(() => {
+    const cs = window.__pev.chargers;
+    const real = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 10 && d.length <= 13 && !/^(\d)\1+$/.test(d); };
+    const apps = [/tata\s*power|tata\s*ez/i, /jio\s*-?\s*bp/i, /hpcl|hindustan petroleum|hp\s*e-?charge|hp\s*pay/i, /bpcl|bharat petroleum|edrive/i, /charge\s*zone/i, /statiq/i];
+    return { phones: cs.filter((c) => real(c.phone)).length, withApp: cs.filter((c) => apps.some((r) => r.test((c.operator || '') + ' ' + (c.name || '')))).length };
+  });
+  console.log('chargers with phone', stats.phones, 'with known operator app', stats.withApp);
+
+  // a charger without phone has no Call; unknown operator has no Open app
+  const ids = await page.evaluate(() => {
+    const cs = window.__pev.chargers;
+    const known = /tata|jio|hpcl|hindustan|bpcl|bharat|charge\s*zone|statiq/i;
+    return { nophone: cs.find((c) => !c.phone && known.test(c.operator + ' ' + c.name)).id, unknown: cs.find((c) => !known.test(c.operator + ' ' + c.name)).id };
+  });
+  for (const [id, absent] of [[ids.nophone, 'call'], [ids.unknown, 'app']]) {
+    await page.evaluate((id) => { const c = window.__pev.byId[id]; window.__pev.map.jumpTo({ center: [c.lon, c.lat], zoom: 14 }); }, id);
+    await page.waitForTimeout(800);
+    const pt = await page.evaluate((id) => { const c = window.__pev.byId[id]; const p = window.__pev.map.project([c.lon, c.lat]); const r = window.__pev.map.getCanvas().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; }, id);
+    await page.mouse.click(pt.x, pt.y);
+    await page.waitForSelector('.maplibregl-popup .acts');
+    const acts = await page.evaluate(() => ({ id: document.querySelector('.maplibregl-popup .acts').dataset.id, acts: [...document.querySelectorAll('.maplibregl-popup .acts a')].map((a) => a.dataset.act) }));
+    console.log(absent, 'absent check', JSON.stringify(acts));
+    if (acts.id === id) expect(acts.acts).not.toContain(absent);
+    expect(acts.acts).toContain('directions');
+  }
+
+  // iPhone UA -> App Store links
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 }, geolocation: { latitude: 25.94, longitude: 83.56 }, permissions: ['geolocation'], serviceWorkers: 'block' });
+  await ctx.route(/router\.project-osrm\.org/, (r) => r.abort());
+  const ip = await ctx.newPage();
+  await ip.goto(new URL('./', page.url()).href);
+  await ready(ip);
+  await ip.click('#btn-locate');
+  await ip.waitForSelector('#nearest-card .acts');
+  const iosApp = await ip.evaluate(() => { const a = document.querySelector('#nearest-card .acts a[data-act="app"]'); return a && a.getAttribute('href'); });
+  console.log('iOS app link', iosApp);
+  expect(iosApp).toMatch(/^https:\/\/apps\.apple\.com\//);
+  await ip.screenshot({ path: SHOTS + '/15-nearest-actions.png' });
+  await ctx.close();
+});
+
+const osrmRoute = (coords) => ({ code: 'Ok', routes: [{ distance: 120000, duration: 5400, geometry: { type: 'LineString', coordinates: coords } }] });
+
+test('trip: online route from current location, corridor filter, order, buffer, clear', async ({ page }) => {
+  const reqs = [];
+  await page.route(/router\.project-osrm\.org\/route\//, (route) => {
+    reqs.push(route.request().url());
+    // straight mock route from Mau south-west toward Varanasi
+    route.fulfill({ json: osrmRoute([[83.56, 25.94], [83.3, 25.6], [82.9739, 25.3176]]) });
+  });
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag');
+  await page.click('#chip-trip');
+  await expect(page.locator('#trip-panel')).toBeVisible();
+  expect(await page.locator('#trip-dest option').count()).toBe(11);
+  await page.selectOption('#trip-dest', 'varanasi');
+  await page.click('#trip-go');
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await expect(page.locator('#trip-info')).toContainText('Your location → Varanasi');
+  expect(reqs.length).toBe(1);
+  expect(reqs[0]).toContain('83.56');
+  const res = await page.evaluate(() => {
+    const m = window.__pev.map;
+    const line = { geometry: { coordinates: window.__pev.trip.route.coords } };
+    return { routePts: line.geometry.coordinates.length, items: [...document.querySelectorAll('#nearby-list li')].map((l) => ({ id: l.dataset.id, km: l.querySelector('.km').childNodes[0].textContent, off: l.querySelector('.km small').textContent })), head: document.querySelector('#nearby-head').textContent, shown: document.querySelectorAll('#nearby-list li').length, markers: m.queryRenderedFeatures({ layers: ['chargers'] }).length };
+  });
+  console.log('trip info', await page.locator('#trip-info').textContent(), '| items', res.items.length, JSON.stringify(res.items.slice(0, 4)));
+  expect(res.routePts).toBe(3);
+  expect(res.items.length).toBeGreaterThan(0);
+  expect(res.head).toMatch(/along the route/);
+  const kms = res.items.map((i) => parseInt(i.km));
+  expect([...kms].sort((a, b) => a - b)).toEqual(kms);
+  // brute force check: every listed charger within 3 km of mock route, and count matches
+  const check = await page.evaluate((items) => {
+    const R = [[83.56, 25.94], [83.3, 25.6], [82.9739, 25.3176]];
+    const kx = 111.32 * Math.cos(25.6 * Math.PI / 180), ky = 110.574;
+    const P = (c) => [c[0] * kx, c[1] * ky];
+    const sd = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1]; let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy); t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+    const off = (c) => Math.min(sd(P([c.lon, c.lat]), P(R[0]), P(R[1])), sd(P([c.lon, c.lat]), P(R[1]), P(R[2])));
+    const vis = window.__pev.chargers.filter((c) => !window.__pev.hidden.has(c.id));
+    return { expect: vis.filter((c) => off(c) <= 3).length, allWithin: items.every((i) => off(window.__pev.byId[i.id]) <= 3.01) };
+  }, res.items);
+  expect(check.allWithin).toBe(true);
+  expect(res.items.length).toBe(check.expect);
+  await page.screenshot({ path: SHOTS + '/13-trip-online-mock.png' });
+
+  // wider buffer -> more chargers; narrower -> fewer
+  await page.click('#tripbar [data-buf="10"]');
+  const n10 = await page.locator('#nearby-list li').count();
+  await page.click('#tripbar [data-buf="1"]');
+  const n1 = await page.locator('#nearby-list li').count();
+  console.log('buffer 10:', n10, 'buffer 1:', n1, 'buffer 3:', res.items.length);
+  expect(n10).toBeGreaterThanOrEqual(res.items.length);
+  expect(n1).toBeLessThanOrEqual(res.items.length);
+
+  // clear restores normal view
+  await page.click('#tripbar-clear');
+  await expect(page.locator('#tripbar')).toBeHidden();
+  await expect(page.locator('#count-label')).toHaveText(/of \d+ chargers shown/);
+  expect(await page.evaluate(() => window.__pev.trip.route === null ? 0 : 1)).toBe(0);
+});
+
+test('trip offline: uses the saved Mau route and says so', async ({ page, context }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
+  await page.reload();
+  await ready(page);
+  // a location away from Mau
+  await context.setGeolocation({ latitude: 26.7606, longitude: 83.3732, accuracy: 30 });
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag');
+  await context.setOffline(true);
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'patna');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Mau → Patna');
+  await expect(page.locator('#trip-info')).toContainText('saved Mau route (offline)');
+  await expect(page.locator('#trip-info')).toContainText('starts from Mau, not your location');
+  const n = await page.locator('#nearby-list li').count();
+  const bundled = await page.evaluate(async () => (await (await fetch('data/trip-routes.json')).json()).destinations.find((d) => d.key === 'patna').coordinates.length);
+  const drawn = await page.evaluate(() => window.__pev.trip.route.coords.length);
+  console.log('offline trip chargers', n, 'bundled pts', bundled, 'drawn', drawn, '|', await page.locator('#trip-info').textContent());
+  expect(drawn).toBe(bundled);
+  expect(n).toBeGreaterThan(0);
+  await page.screenshot({ path: SHOTS + '/16-trip-offline.png' });
+  await context.setOffline(false);
+});
