@@ -22,25 +22,33 @@
 <header id="topbar">
   <button id="btn-manage" class="iconbtn appbtn" title="Settings, legend and about" aria-label="Settings, legend and about"><img src="icons/icon-192.png" alt=""></button>
   <div class="top-right">
-    <button id="btn-filters" class="pillbtn" aria-expanded="false" aria-controls="filters" title="Filters and trip">Filters<span id="filters-badge" class="badge-n" hidden></span></button>
+    <button id="btn-filters" class="pillbtn" aria-expanded="false" aria-controls="filters" title="Filters">Filters<span id="filters-badge" class="badge-n" hidden></span></button>
+    <button id="chip-trip" class="iconbtn tripbtn" aria-pressed="false" title="Trip: chargers along a route" aria-label="Trip"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.4 15.4 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
     <button id="btn-full" class="iconbtn" title="Full-screen map" aria-label="Full-screen map" aria-pressed="false">⛶</button>
   </div>
 </header>
 
-<div id="filters" hidden role="dialog" aria-label="Filters and trip">
+<div id="filters" hidden role="dialog" aria-label="Filters">
   <div class="filters-head"><b>Filters</b><button id="filters-close" class="icon" aria-label="Close filters">✕</button></div>
   <div id="opbar" aria-label="Show or hide operators">
     <button class="opchip" data-op="jio" aria-pressed="true">Jio-bp</button>
     <button class="opchip" data-op="tata" aria-pressed="true">Tata Power</button>
-    <button id="chip-highways" class="opchip hw" aria-pressed="true" title="Show or hide highlighted highways">Highways</button>
   </div>
-  <button id="chip-trip" class="opchip tripchip" aria-pressed="false" title="Chargers along a trip">Trip: chargers along a route…</button>
 </div>
 
 <div id="tripbar" hidden aria-label="Trip">
   <button id="tripbar-change" class="trip-info-btn"><span id="trip-info"></span></button>
-  <div class="bufs" aria-label="Corridor width"><span class="muted small">±</span><button data-buf="1">1</button><button data-buf="3" class="sel">3</button><button data-buf="5">5</button><button data-buf="10">10</button><span class="muted small">km</span></div>
   <button id="tripbar-clear" class="icon" aria-label="Clear trip">✕</button>
+</div>
+
+<div id="trip-pick" hidden aria-label="Pick a trip destination">
+  <div class="pick-head"><b>Pick a destination</b><span class="muted small">tap a pin</span><button id="trip-pick-close" class="icon" aria-label="Exit destination picker">✕</button></div>
+  <div id="trip-recent" class="recent" aria-label="Recent trips"></div>
+</div>
+
+<div id="resume-bar" hidden aria-label="Resume trip">
+  <button id="resume-go" class="resume-btn"></button>
+  <button id="resume-dismiss" class="icon" aria-label="Dismiss resume trip">✕</button>
 </div>
 
 <div id="legend-intro" class="legend-box" hidden aria-live="polite"></div>
@@ -64,22 +72,6 @@
   <div id="nearby-head" class="muted"></div>
   <ol id="nearby-list"></ol>
 </section>
-
-<section id="trip-panel" class="panel" hidden aria-label="Trip">
-  <div class="panel-head">
-    <h2>Chargers along a trip</h2>
-    <button id="trip-close" class="icon" aria-label="Close">✕</button>
-  </div>
-  <p id="trip-from" class="muted small"></p>
-  <label class="small" for="trip-dest">Destination</label>
-  <select id="trip-dest"><option value="">Choose a destination…</option></select>
-  <div class="row">
-    <button id="trip-go" class="btn primary">Show chargers along route</button>
-    <button id="trip-clear" class="btn ghost">Clear trip</button>
-  </div>
-  <p class="muted small">Shows visible chargers within a corridor around the driving route, in order along the route, with km from the start and distance off the route. Online, the route starts at your location if known. Offline, saved routes from Mau are used. Routes © OpenStreetMap contributors, routing by OSRM.</p>
-</section>
-
 <section id="manage" class="panel" hidden aria-label="Settings and manage chargers">
   <div class="panel-head">
     <h2>Settings · manage chargers</h2>
@@ -89,8 +81,12 @@
     <div class="about-title"><img src="icons/icon-192.png" alt=""><b>Purvanchal EV Chargers</b></div>
     <div id="count-label" class="small">Loading…</div>
     <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i>Car DC fast charger</span><span><i style="background:#f97316"></i>Nearest</span><span><i style="background:#2563eb"></i>You</span><span id="legend-hw"><i class="ln"></i>Purvanchal Expwy · NH 24 · divided highways</span></div>
-    <div class="row">
+    <div class="row" id="map-options">
+      <button id="chip-highways" class="opchip hw" aria-pressed="true" title="Show or hide highlighted highways">Highways</button>
       <button id="btn-offline" class="btn">⬇ Offline map</button>
+    </div>
+    <div class="row" id="corridor-setting" aria-label="Trip corridor width">
+      <span class="small">Trip corridor width ±</span><button class="bufbtn" data-buf="1">1</button><button class="bufbtn" data-buf="3">3</button><button class="bufbtn" data-buf="5">5</button><button class="bufbtn" data-buf="10">10</button><span class="small">km</span>
     </div>
   </div>
   <p class="muted small">Untick a charger to hide it from the map and from "nearest". Saved on this device.</p>

@@ -218,3 +218,44 @@ body.fs #btn-full{background:#111827;color:#fff}
   #sheet .sheet-top{padding-right:44px}
   #sheet .sheet-top #sheet-handle{margin-right:0}
 }
+#map-options .opchip{box-shadow:none;min-height:40px;padding:8px 14px}
+#map-options .btn{min-height:40px}
+.tripbtn{color:#1e3a8a}
+.tripbtn.on{background:#1d4ed8;color:#fff}
+body.fs #chip-trip{display:none !important}
+
+/* ================= trip picker on the main map ================= */
+#trip-pick{position:fixed;left:calc(8px + var(--safe-l));right:calc(8px + var(--safe-r));top:calc(58px + var(--safe-t));z-index:7;background:rgba(255,255,255,.96);border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.16);padding:4px 6px 6px 12px;display:flex;flex-direction:column;gap:4px}
+#trip-pick[hidden]{display:none}
+.pick-head{display:flex;align-items:center;gap:8px;min-height:40px}
+.pick-head b{color:#1e3a8a}
+.pick-head .icon{margin-left:auto;width:40px;height:40px}
+#trip-recent{display:flex;gap:6px;align-items:center;overflow-x:auto;padding-bottom:2px}
+#trip-recent[hidden]{display:none}
+.recent-lbl{flex:none}
+.recent-chip{flex:none;min-height:40px;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;white-space:nowrap}
+.recent-chip.home{border-color:#0b7a4d;background:#e7f6ee;color:#065f46}
+body.picking #tripbar{display:none !important}
+.dest-pin{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;cursor:pointer;min-width:44px}
+.dest-pin .pin-dot{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#1d4ed8;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px}
+.dest-pin.home .pin-dot{background:#0b7a4d;width:32px;height:32px}
+.dest-pin.home .pin-dot span,.dest-pin .pin-dot{line-height:1}
+.dest-pin .pin-dot{ }
+.dest-pin.current .pin-dot{background:#f97316}
+.dest-pin .pin-label{margin-top:4px;background:rgba(255,255,255,.95);border-radius:8px;padding:2px 7px;font-size:12px;font-weight:700;color:#1e3a8a;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap}
+.dest-pin.home .pin-label{color:#065f46}
+.dest-pin.home .pin-dot{ }
+
+#resume-bar{position:fixed;left:calc(10px + var(--safe-l));right:calc(70px + var(--safe-r));bottom:calc(var(--sheet-h, 60px) + 10px);z-index:6;display:flex;align-items:center;gap:6px;background:#1e3a8a;color:#fff;border-radius:14px;padding:4px 4px 4px 6px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#resume-bar[hidden]{display:none}
+.resume-btn{flex:1;min-height:40px;border:0;background:none;color:#fff;font-weight:700;font-size:14px;text-align:left;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#resume-bar .icon{background:rgba(255,255,255,.18);color:#fff;width:40px;height:40px}
+@media (min-width:800px){#resume-bar{left:auto;right:calc(70px + var(--safe-r));width:340px;bottom:40px}}
+
+#corridor-setting .bufbtn{min-width:40px;min-height:40px;border:1px solid #d1d5db;background:#fff;border-radius:10px;font-weight:600}
+#corridor-setting .bufbtn.sel{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.pop-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pop-row .btn{margin-top:0 !important;min-height:40px}
+.pop .trip-here{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
+.dest-pin .pin-dot>span{display:inline-block;transform:rotate(45deg)}
+.dest-pin .pin-label{margin-top:0;margin-bottom:4px}

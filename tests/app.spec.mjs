@@ -12,6 +12,29 @@ const chargerFeatures = (page) => page.evaluate(() => window.__pev.map.queryRend
 
 test.use({ geolocation: MAU, permissions: ['geolocation'] });
 // The operator / highways / trip toggles live in the Filters menu: open it if it is closed.
+// The Highways toggle lives in the settings sheet (opened by the app icon).
+async function openSettings(page) {
+  if (await page.evaluate(() => document.querySelector('#manage').hidden)) await page.click('#btn-manage');
+  await expect(page.locator('#manage #chip-highways')).toBeVisible();
+}
+// Trip picker on the main map: tap the destination pin (entering picker mode first if needed).
+async function pickDest(page, key) {
+  if (await page.evaluate(() => document.querySelector('#trip-pick').hidden)) {
+    await page.click('#chip-trip');
+    await expect(page.locator('#trip-pick')).toBeVisible();
+  }
+  const pin = page.locator('.dest-pin[data-key="' + key + '"]');
+  await pin.waitFor({ state: 'visible' });
+  await page.waitForTimeout(900); // let fitBounds animation settle
+  await pin.click();
+  await expect(page.locator('#trip-pick')).toBeHidden();
+}
+// Corridor width lives in settings (default 1 km).
+async function setBuf(page, km) {
+  await page.click('#btn-manage');
+  await page.click('#corridor-setting [data-buf="' + km + '"]');
+  await page.click('#manage-close');
+}
 async function openFilters(page) {
   if (await page.evaluate(() => document.querySelector('#filters').hidden)) await page.click('#btn-filters');
   await expect(page.locator('#filters')).toBeVisible();
@@ -476,8 +499,8 @@ test('highlighted highways (Purvanchal Expressway, NH 24, divided highways) rend
   await expect(page.locator('#chip-highways')).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: SHOTS + '/11-highways-region.png' });
 
-  // hide via chip
-  await openFilters(page);
+  // hide via the Highways toggle in settings
+  await openSettings(page);
   await page.click('#chip-highways');
   await expect(page.locator('#chip-highways')).toHaveClass(/off/);
   await expect.poll(async () => page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
@@ -491,7 +514,7 @@ test('highlighted highways (Purvanchal Expressway, NH 24, divided highways) rend
   expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
 
   // show again, persists too
-  await openFilters(page);
+  await openSettings(page);
   await page.click('#chip-highways');
   await page.reload();
   await ready(page);
@@ -576,12 +599,12 @@ test('trip: online route from current location, corridor filter, order, buffer, 
   await ready(page);
   await page.click('#btn-locate');
   await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
-  await openFilters(page);
   await page.click('#chip-trip');
-  await expect(page.locator('#trip-panel')).toBeVisible();
-  expect(await page.locator('#trip-dest option').count()).toBe(14);
-  await page.selectOption('#trip-dest', 'varanasi');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  expect(await page.locator('.dest-pin').count()).toBe(13);
+  expect(await page.evaluate(() => window.__pev.trip.buffer)).toBe(1); // default corridor 1 km
+  await setBuf(page, 3);
+  await pickDest(page, 'varanasi');
   await expect(page.locator('#tripbar')).toBeVisible();
   await expect(page.locator('#trip-info')).toContainText('Your location → Varanasi');
   expect(reqs.length).toBe(1);
@@ -597,7 +620,7 @@ test('trip: online route from current location, corridor filter, order, buffer, 
   expect(res.head).toMatch(/along the route/);
   const kms = res.items.map((i) => parseInt(i.km));
   expect([...kms].sort((a, b) => a - b)).toEqual(kms);
-  // brute force check: every listed charger within 3 km of mock route, and count matches
+  // brute force check: every listed charger within 3 km (corridor set to 3) of mock route, and count matches
   const check = await page.evaluate((items) => {
     const R = [[83.56, 25.94], [83.3, 25.6], [82.9739, 25.3176]];
     const kx = 111.32 * Math.cos(25.6 * Math.PI / 180), ky = 110.574;
@@ -612,9 +635,9 @@ test('trip: online route from current location, corridor filter, order, buffer, 
   await page.screenshot({ path: SHOTS + '/13-trip-online-mock.png' });
 
   // wider buffer -> more chargers; narrower -> fewer
-  await page.click('#tripbar [data-buf="10"]');
+  await setBuf(page, 10);
   const n10 = await page.locator('#nearby-list li').count();
-  await page.click('#tripbar [data-buf="1"]');
+  await setBuf(page, 1);
   const n1 = await page.locator('#nearby-list li').count();
   console.log('buffer 10:', n10, 'buffer 1:', n1, 'buffer 3:', res.items.length);
   expect(n10).toBeGreaterThanOrEqual(res.items.length);
@@ -638,10 +661,9 @@ test('trip offline: uses the saved Mau route and says so', async ({ page, contex
   await page.click('#btn-locate');
   await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
   await context.setOffline(true);
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'patna');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'patna');
   await expect(page.locator('#trip-info')).toContainText('Mau → Patna');
   await expect(page.locator('#trip-info')).toContainText('saved Mau route (offline)');
   await expect(page.locator('#trip-info')).toContainText('starts from Mau, not your location');
@@ -684,10 +706,9 @@ for (const [w, h] of [[1280, 800], [1440, 900], [650, 700], [390, 844]]) {
     // chips wrapped / hidden state and trip bar
     await openFilters(page);
     await page.click('#opbar [data-op="jio"]');
-    await openFilters(page);
     await page.click('#chip-trip');
-    await page.selectOption('#trip-dest', 'varanasi');
-    await page.click('#trip-go');
+    await expect(page.locator('#trip-pick')).toBeVisible();
+    await pickDest(page, 'varanasi');
     await expect(page.locator('#tripbar')).toBeVisible();
     await page.waitForTimeout(1200);
     if (w < 800 && await page.evaluate(() => document.querySelector('#sheet').classList.contains('collapsed'))) await page.click('#peek-main');
@@ -762,15 +783,14 @@ test('trip destinations include Mau (home) and Varanasi Airport; airport has a b
   expect(air.coordinates.length).toBeGreaterThan(20);
   expect(Math.abs(air.dest[0] - 82.8593)).toBeLessThan(0.001);
   expect(data.destinations.some((d) => d.key === 'mau')).toBe(true);
-  await openFilters(page);
   await page.click('#chip-trip');
-  const opts = await page.locator('#trip-dest option').allTextContents();
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  const opts = await page.locator('.dest-pin .pin-label').allTextContents();
   console.log('destinations', JSON.stringify(opts));
   expect(opts.some((t) => /Varanasi Airport/.test(t))).toBe(true);
-  expect(opts.some((t) => /Mau \(Maunath Bhanjan\)/.test(t))).toBe(true);
+  expect(opts.some((t) => /Mau \(home\)/.test(t))).toBe(true);
   // airport offline -> bundled Mau -> airport route
-  await page.selectOption('#trip-dest', 'varanasi-airport');
-  await page.click('#trip-go');
+  await pickDest(page, 'varanasi-airport');
   await expect(page.locator('#trip-info')).toContainText('Varanasi Airport');
   expect(await page.evaluate(() => window.__pev.trip.route.coords.length)).toBe(air.coordinates.length);
   console.log('airport trip:', await page.locator('#trip-info').textContent());
@@ -789,10 +809,9 @@ test('trip to Mau: online routes from current location; offline near Mau says al
   await ready(page);
   await page.click('#btn-locate');
   await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'mau');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'mau');
   await expect(page.locator('#trip-info')).toContainText('Your location → Mau');
   expect(reqs.length).toBe(1);
   expect(reqs[0]).toMatch(/83\.3732\d*,26\.7606\d*;83\.560*,25\.940*/);
@@ -800,10 +819,9 @@ test('trip to Mau: online routes from current location; offline near Mau says al
 
   // offline, in Gorakhpur -> reversed saved Mau -> Gorakhpur route
   await context.setOffline(true);
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'mau');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'mau');
   await expect(page.locator('#trip-info')).toContainText('Gorakhpur → Mau');
   await expect(page.locator('#trip-info')).toContainText('offline');
   const rev = await page.evaluate(async () => {
@@ -818,10 +836,9 @@ test('trip to Mau: online routes from current location; offline near Mau says al
   // offline, in Mau -> already in Mau
   await context.setGeolocation({ latitude: 25.94, longitude: 83.56, accuracy: 30 });
   await page.waitForTimeout(1500);
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'mau');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'mau');
   await expect(page.locator('#trip-info')).toContainText("You're already in Mau");
   console.log('offline in Mau:', await page.locator('#trip-info').textContent());
   await context.setOffline(false);
@@ -861,10 +878,9 @@ test('Ayodhya trip goes via Tanda: saved route, online from Mau side, not from L
   await ready(page);
   await page.click('#btn-locate'); // Mau
   await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'ayodhya');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'ayodhya');
   await expect(page.locator('#trip-info')).toContainText('via Tanda');
   let withVia = reqs.filter((u) => u.split('/driving/')[1].split('?')[0].split(';').length === 3);
   console.log('from Mau online:', await page.locator('#trip-info').textContent(), '| via requests', withVia.length);
@@ -877,10 +893,9 @@ test('Ayodhya trip goes via Tanda: saved route, online from Mau side, not from L
   // from Lucknow: via route is much longer -> direct route, no "via Tanda"
   await context.setGeolocation({ latitude: 26.8467, longitude: 80.9462, accuracy: 30 });
   await page.waitForTimeout(1500);
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'ayodhya');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'ayodhya');
   await expect(page.locator('#trip-info')).toContainText('Your location → Ayodhya');
   await page.waitForTimeout(500);
   console.log('from Lucknow online:', await page.locator('#trip-info').textContent());
@@ -891,10 +906,9 @@ test('Ayodhya trip goes via Tanda: saved route, online from Mau side, not from L
   await page.waitForTimeout(1500);
   reqs.length = 0;
   await mockRoutes(context, reqs, (start, via) => (via ? 185 : 203));
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'mau');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'mau');
   await expect(page.locator('#trip-info')).toContainText('Your location → Mau');
   console.log('Mau return from Ayodhya online:', await page.locator('#trip-info').textContent(), '| requests', reqs.length);
   expect(await page.locator('#trip-info').textContent()).toContain('via Tanda');
@@ -910,10 +924,9 @@ test('Ayodhya trip offline from Mau uses the saved route through Tanda; Mau retu
   await page.click('#btn-locate');
   await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
   await context.setOffline(true);
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'ayodhya');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'ayodhya');
   await expect(page.locator('#trip-info')).toContainText('saved Mau route (offline)');
   const chk = await page.evaluate(async () => {
     const ay = (await (await fetch('data/trip-routes.json')).json()).destinations.find((d) => d.key === 'ayodhya');
@@ -927,10 +940,9 @@ test('Ayodhya trip offline from Mau uses the saved route through Tanda; Mau retu
 
   await context.setGeolocation({ latitude: 26.7922, longitude: 82.1998, accuracy: 30 });
   await page.waitForTimeout(1500);
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'mau');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'mau');
   await expect(page.locator('#trip-info')).toContainText('Ayodhya → Mau');
   const rev = await page.evaluate(async () => {
     const ay = (await (await fetch('data/trip-routes.json')).json()).destinations.find((d) => d.key === 'ayodhya');
@@ -960,12 +972,11 @@ test('Muzaffarpur trip: bundled Mau route offline, destination listed, chargers 
   await page.click('#btn-locate');
   await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
   await context.setOffline(true);
-  await openFilters(page);
   await page.click('#chip-trip');
-  const opts = await page.locator('#trip-dest option').allTextContents();
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  const opts = await page.locator('.dest-pin .pin-label').allTextContents();
   expect(opts.some((t) => /Muzaffarpur/.test(t))).toBe(true);
-  await page.selectOption('#trip-dest', 'muzaffarpur');
-  await page.click('#trip-go');
+  await pickDest(page, 'muzaffarpur');
   await expect(page.locator('#trip-info')).toContainText('Muzaffarpur');
   await expect(page.locator('#trip-info')).toContainText('saved Mau route (offline)');
   const chk = await page.evaluate(async () => {
@@ -1051,10 +1062,9 @@ test('trip mode: peek bar shows the trip summary', async ({ page }) => {
   await ready(page);
   await page.click('#btn-locate');
   await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
-  await openFilters(page);
   await page.click('#chip-trip');
-  await page.selectOption('#trip-dest', 'varanasi');
-  await page.click('#trip-go');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'varanasi');
   await expect(page.locator('#tripbar')).toBeVisible();
   await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
   await expect(page.locator('#peek-text')).toContainText('Trip:');
@@ -1073,21 +1083,24 @@ test('Filters menu: operator and highways toggles, badge, Trip picker', async ({
   await expect(page.locator('#filters-badge')).toBeHidden();
   await page.click('#btn-filters');
   await expect(page.locator('#filters')).toBeVisible();
-  for (const sel of ['#opbar [data-op="jio"]', '#opbar [data-op="tata"]', '#chip-highways', '#chip-trip']) await expect(page.locator(sel)).toBeVisible();
+  for (const sel of ['#opbar [data-op="jio"]', '#opbar [data-op="tata"]']) await expect(page.locator(sel)).toBeVisible();
+  await expect(page.locator('#filters #chip-trip')).toHaveCount(0);
+  await expect(page.locator('#topbar #chip-trip')).toBeVisible();
+  await expect(page.locator('#filters #chip-highways')).toHaveCount(0);
   await page.screenshot({ path: SHOTS + '/24-phone-filters-open.png' });
   await page.click('#opbar [data-op="jio"]');
   await expect(page.locator('#filters-badge')).toHaveText('1');
-  await page.click('#chip-highways');
+  await page.click('#opbar [data-op="tata"]');
   await expect(page.locator('#filters-badge')).toHaveText('2');
-  expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
+  await page.click('#opbar [data-op="tata"]');
   await page.click('#opbar [data-op="jio"]');
-  await page.click('#chip-highways');
   await expect(page.locator('#filters-badge')).toBeHidden();
+  await page.keyboard.press('Escape');
   // trip picker from the menu closes the menu
   await page.click('#chip-trip');
   await expect(page.locator('#filters')).toBeHidden();
-  await expect(page.locator('#trip-panel')).toBeVisible();
-  await page.click('#trip-close');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await page.click('#trip-pick-close');
   // tapping outside closes the menu
   await page.click('#btn-filters');
   await expect(page.locator('#filters')).toBeVisible();
@@ -1178,4 +1191,199 @@ test.describe('desktop', () => {
     await ready(page);
     await expect(page.locator('body')).not.toHaveClass(/panel-folded/);
   });
+});
+
+test('Highways toggle lives in settings (not Filters); its state persists and the Filters badge ignores it', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await expect(page.locator('#filters #chip-highways')).toHaveCount(0);
+  await page.click('#btn-manage');
+  await expect(page.locator('#manage #chip-highways')).toBeVisible();
+  await expect(page.locator('#manage #chip-highways')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: SHOTS + '/28-phone-settings-highways.png' });
+  await page.click('#chip-highways');
+  await expect(page.locator('#chip-highways')).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
+  await page.click('#manage-close');
+  // badge counts hidden operators only
+  await expect(page.locator('#filters-badge')).toBeHidden();
+  await openFilters(page);
+  await expect(page.locator('#filters #chip-highways')).toHaveCount(0);
+  await expect(page.locator('#toast')).toBeHidden({ timeout: 8000 });
+  await page.screenshot({ path: SHOTS + '/29-phone-filters-no-highways.png' });
+  await page.keyboard.press('Escape');
+  // persists across reload
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
+  await page.click('#btn-manage');
+  await expect(page.locator('#chip-highways')).toHaveAttribute('aria-pressed', 'false');
+  // full-screen still hides the UI and exits cleanly with highways off
+  await page.click('#manage-close');
+  await page.click('#btn-full');
+  await expect(page.locator('body')).toHaveClass(/fs/);
+  await expect(page.locator('#manage')).toBeHidden();
+  await expect(page.locator('#btn-locate')).toBeVisible();
+  await page.click('#btn-full');
+  await expect(page.locator('body')).not.toHaveClass(/fs/);
+  // turn highways back on
+  await page.click('#btn-manage');
+  await page.click('#chip-highways');
+  await expect(page.locator('#chip-highways')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('visible');
+});
+
+test('Trip is its own magnifier button in the top row; Filters holds only Jio-bp and Tata Power; hidden in full-screen', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.reload(); // second load: no first-launch legend overlay
+  await ready(page);
+  const trip = page.locator('#topbar .top-right #chip-trip');
+  await expect(trip).toBeVisible();
+  await expect(trip).toHaveAttribute('aria-label', 'Trip');
+  await expect(trip.locator('svg')).toHaveCount(1);
+  const tb = await trip.boundingBox();
+  expect(tb.width).toBeGreaterThanOrEqual(40);
+  expect(tb.height).toBeGreaterThanOrEqual(40);
+  await page.screenshot({ path: SHOTS + '/30-phone-top-row-trip-button.png', clip: { x: 0, y: 0, width: 390, height: 70 } });
+  await page.click('#btn-filters');
+  await expect(page.locator('#filters')).toBeVisible();
+  await expect(page.locator('#filters #chip-trip')).toHaveCount(0);
+  expect(await page.locator('#filters .opchip').count()).toBe(2);
+  await page.keyboard.press('Escape');
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await page.click('#chip-trip');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await pickDest(page, 'varanasi');
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await expect(trip).toHaveClass(/on/);
+  // full-screen hides the Trip button like the other top buttons
+  await page.click('#btn-full');
+  await expect(trip).toBeHidden();
+  await expect(page.locator('#tripbar')).toBeHidden();
+  await page.click('#btn-full');
+  await expect(trip).toBeVisible();
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await page.click('#tripbar-clear');
+  expect(await trip.evaluate((e) => e.classList.contains('on'))).toBe(false);
+});
+
+// ---------- trip picker redesign ----------
+test('trip picker: pins for all destinations on the main map, ✕ exits, recent chips, resume bar', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await page.waitForTimeout(1500);
+  await page.click('#chip-trip');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await expect(page.locator('#trip-dest')).toHaveCount(0); // old dropdown removed
+  expect(await page.locator('.dest-pin').count()).toBe(13);
+  await expect(page.locator('.dest-pin.home[data-key="mau"]')).toHaveCount(1);
+  await page.waitForTimeout(1200);
+  // all pins within the viewport
+  const inView = await page.evaluate(() => [...document.querySelectorAll('.dest-pin')].every((p) => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }));
+  expect(inView).toBe(true);
+  await page.screenshot({ path: SHOTS + '/31-phone-trip-picker.png' });
+  // ✕ exits without a trip
+  await page.click('#trip-pick-close');
+  await expect(page.locator('#trip-pick')).toBeHidden();
+  expect(await page.locator('.dest-pin').count()).toBe(0);
+  expect(await page.evaluate(() => window.__pev.trip.dest)).toBe(null);
+  // pick Ayodhya
+  await pickDest(page, 'ayodhya');
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await expect(page.locator('#resume-bar')).toBeHidden();
+  // clear -> resume bar offers the last trip
+  await page.click('#tripbar-clear');
+  await expect(page.locator('#tripbar')).toBeHidden();
+  await expect(page.locator('#resume-bar')).toBeVisible();
+  await expect(page.locator('#resume-go')).toHaveText('Resume trip to Ayodhya');
+  await page.screenshot({ path: SHOTS + '/33-phone-resume-bar.png' });
+  // recent chip in picker
+  await page.click('#chip-trip');
+  await expect(page.locator('#trip-recent [data-recent="ayodhya"]')).toBeVisible();
+  await page.locator('#trip-recent [data-recent="ayodhya"]').click();
+  await expect(page.locator('#trip-info')).toContainText('Ayodhya');
+  await expect(page.locator('#trip-info')).toContainText('via Tanda');
+  // resume persists across reload (trip itself is not kept, last trip is)
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#resume-bar')).toBeVisible();
+  await page.click('#resume-go');
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await expect(page.locator('#trip-info')).toContainText('Ayodhya');
+  await page.click('#tripbar-clear');
+  await page.click('#resume-dismiss');
+  await expect(page.locator('#resume-bar')).toBeHidden();
+});
+
+test('picker shows a Mau chip when far from Mau; recent keeps the last trips', async ({ page, context }) => {
+  await context.setGeolocation({ latitude: 26.7606, longitude: 83.3732, accuracy: 30 }); // Gorakhpur
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await page.click('#chip-trip');
+  await expect(page.locator('#trip-recent [data-recent="mau"]')).toBeVisible();
+  await page.locator('#trip-recent [data-recent="mau"]').click();
+  await expect(page.locator('#trip-info')).toContainText('Mau');
+  await page.click('#tripbar-clear');
+  for (const k of ['patna', 'varanasi', 'lucknow', 'azamgarh']) { await pickDest(page, k); await page.click('#tripbar-clear'); }
+  await page.click('#chip-trip');
+  const chips = await page.locator('#trip-recent [data-recent]').evaluateAll((els) => els.map((e) => e.dataset.recent));
+  console.log('recent chips', JSON.stringify(chips));
+  expect(chips.filter((k) => k !== 'mau').length).toBeLessThanOrEqual(3);
+  expect(chips).toEqual(['azamgarh', 'lucknow', 'varanasi', 'mau']);
+  expect(chips).toContain('mau');
+  expect(chips).not.toContain('patna');
+});
+
+test('charger popup "Trip here": online OSRM route to the charger; offline straight line with note', async ({ page, context }) => {
+  const reqs = [];
+  await page.route(/router\.project-osrm\.org\/route\//, (route) => {
+    reqs.push(route.request().url());
+    route.fulfill({ json: osrmRoute([[83.56, 25.94], [83.5, 25.9], [83.49, 25.86]]) });
+  });
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await page.click('#peek-main');
+  await page.locator('#nearby-list li').nth(1).click();
+  await page.waitForSelector('.maplibregl-popup .trip-here');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: SHOTS + '/32-phone-popup-trip-here.png' });
+  const name = await page.locator('.maplibregl-popup h3').textContent();
+  await page.click('.maplibregl-popup .trip-here');
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await expect(page.locator('#trip-info')).toContainText(name);
+  expect(reqs.length).toBe(1);
+  expect(await page.evaluate(() => window.__pev.trip.route.coords.length)).toBe(3);
+  await page.click('#tripbar-clear');
+  await expect(page.locator('#resume-go')).toHaveText('Resume trip to ' + name);
+  // offline: straight line with note
+  await context.setOffline(true);
+  await page.click('#resume-go');
+  await expect(page.locator('#trip-info')).toContainText('straight line (offline), not a road route');
+  expect(await page.evaluate(() => window.__pev.trip.route.coords.length)).toBe(2);
+  await context.setOffline(false);
+});
+
+test('corridor width is set in settings, default 1 km, remembered', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  expect(await page.evaluate(() => window.__pev.trip.buffer)).toBe(1);
+  await expect(page.locator('#tripbar [data-buf]')).toHaveCount(0);
+  await page.click('#btn-manage');
+  await expect(page.locator('#corridor-setting [data-buf="1"]')).toHaveClass(/sel/);
+  await page.screenshot({ path: SHOTS + '/34-phone-settings-corridor.png' });
+  await page.click('#corridor-setting [data-buf="5"]');
+  await expect(page.locator('#corridor-setting [data-buf="5"]')).toHaveClass(/sel/);
+  await page.click('#manage-close');
+  expect(await page.evaluate(() => window.__pev.trip.buffer)).toBe(5);
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => window.__pev.trip.buffer)).toBe(5);
 });

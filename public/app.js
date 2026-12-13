@@ -211,7 +211,7 @@
   }
 
   // ---------- Trip: chargers along a corridor ----------
-  const trip = { dest: null, buffer: 3, route: null, loading: false, seq: 0 };
+  const trip = { dest: null, buffer: 1, route: null, loading: false, seq: 0 };
   const TRIP_BUFFERS = [1, 3, 5, 10];
   Object.defineProperty(state, 'trip', { get: () => ({ dest: trip.dest && trip.dest.key, buffer: trip.buffer, route: trip.route }) });
   async function loadTripRoutes() {
@@ -270,7 +270,6 @@
       r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + (r.via ? ' · via ' + r.via : '') + ' · ' + (trip._n || 0) + ' chargers within ' + trip.buffer + ' km';
     if (r && r.note && !r.arrived) txt += ' · ' + r.note;
     $('#trip-info').textContent = txt;
-    document.querySelectorAll('#tripbar [data-buf]').forEach((b) => b.classList.toggle('sel', +b.dataset.buf === trip.buffer));
   }
   async function osrmRoute(a, b, via) {
     const ctrl = new AbortController();
@@ -354,33 +353,23 @@
       route.note = (online ? 'saved Mau route (routing unavailable)' : 'saved Mau route (offline)') + (away ? '; starts from Mau, not your location' : '');
     }
     trip.route = route; trip.loading = false;
-    if (!map.getSource('trip')) return;
+    rememberTrip({ key: dest.key, name: dest.name });
+    if (!map.getSource('trip')) { renderResume(); return; }
     drawTripRoute();
     refreshMapData();
-    // fit route in view above the sheet
-    try {
-      if (route.coords.length >= 2) {
-      const b = route.coords.reduce((bb, c) => [Math.min(bb[0], c[0]), Math.min(bb[1], c[1]), Math.max(bb[2], c[0]), Math.max(bb[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]);
-      map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: viewPad(20), duration: 600 });
-      }
-    } catch (e) {}
+    fitTripRoute(route);
     setSheet(isWide());
+    renderResume();
   }
   function clearTrip() {
     trip.seq++; trip.dest = null; trip.route = null; trip.loading = false;
     drawTripRoute();
     refreshMapData();
+    renderResume();
     toast('Trip cleared');
   }
-  async function openTripPicker() {
-    const data = await loadTripRoutes();
-    const sel = $('#trip-dest');
-    if (data && sel.options.length <= 1) {
-      for (const d of data.destinations) { const o = document.createElement('option'); o.value = d.key; o.textContent = d.key === 'mau' ? d.name + ' (home)' : d.name + ' (' + Math.round(d.km) + ' km from Mau)'; sel.appendChild(o); }
-    }
-    $('#trip-from').textContent = state.me ? 'From your current location when online (saved routes start at Mau and are used offline).' : 'From Mau (tap ◎ first to start from your location when online).';
-    if (trip.dest) sel.value = trip.dest.key;
-    $('#trip-panel').hidden = false;
+  function openTripPicker() {
+    if (pick.on) exitPickMode(); else enterPickMode();
   }
 
   function chargerFC() {
@@ -438,6 +427,7 @@
       map.on('mouseleave', l, () => (map.getCanvas().style.cursor = ''));
     }
     map.on('moveend', () => { if (!state.me) renderNearby(); });
+    map.on('moveend', () => { if (pick.on) spreadPickMarkers(); });
   }
 
   let popup;
@@ -463,12 +453,15 @@
       (c.notes ? '<div class="kv muted">' + esc(c.notes.join(' ')) + '</div>' : '') +
       '<div class="src">Source: ' + c.sources.map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>').join(', ') + '</div>' +
       actionsHTML(c) +
-      '<button class="btn" data-hide="' + esc(c.id) + '">Hide this charger</button></div>';
+      '<div class="pop-row"><button class="btn trip-here" data-trip-here="' + esc(c.id) + '">🔍 Trip here</button>' +
+      '<button class="btn" data-hide="' + esc(c.id) + '">Hide this charger</button></div></div>';
     if (popup) popup.remove();
     popup = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat([c.lon, c.lat]).setHTML(html).addTo(map);
     keepPopupClear(popup);
     const b = popup.getElement().querySelector('[data-hide]');
     b.addEventListener('click', () => { setHidden(c.id, true); popup.remove(); toast('Hidden. Restore it in ⚙ Manage.'); });
+    const th = popup.getElement().querySelector('[data-trip-here]');
+    if (th) th.addEventListener('click', () => { popup.remove(); popup = null; exitPickMode(); chooseDestination({ key: 'charger:' + c.id, name: c.name, dest: [c.lon, c.lat] }); });
   }
 
   // Keep a popup that opens near the top of the screen from sliding under the header, chip row or trip bar.
@@ -477,7 +470,7 @@
     requestAnimationFrame(() => setTimeout(() => {
       const el = pp.getElement && pp.getElement(); if (!el || !el.isConnected) return;
       let limit = 0;
-      for (const sel of ['#topbar .iconbtn', '#topbar .pillbtn', '#filters', '#tripbar', '#legend-intro']) {
+      for (const sel of ['#topbar .iconbtn', '#topbar .pillbtn', '#filters', '#tripbar', '#trip-pick', '#legend-intro']) {
         document.querySelectorAll(sel).forEach((c) => { if (c.hidden) return; const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).display !== 'none') limit = Math.max(limit, r.bottom); });
       }
       limit += 8;
@@ -782,6 +775,191 @@
   }
 
 
+
+  // ---------- trip picker on the main map, recent trips, resume, "Trip here" ----------
+  const RECENT_KEY = 'pev-recent-trips-v1';
+  const BUF_KEY = 'pev-trip-buffer-v1';
+  const pick = { on: false, markers: [] };
+  Object.defineProperty(state, 'picking', { get: () => pick.on });
+  function loadRecent() {
+    try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => x && x.key && x.name) : []; } catch (e) { return []; }
+  }
+  function saveRecent(list) { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 3))); } catch (e) {} }
+  function rememberTrip(entry) {
+    const list = loadRecent().filter((x) => x.key !== entry.key);
+    list.unshift(entry);
+    saveRecent(list);
+  }
+  function loadBuffer() { try { const b = +localStorage.getItem(BUF_KEY); return TRIP_BUFFERS.includes(b) ? b : 1; } catch (e) { return 1; } }
+  function setBuffer(b) {
+    if (!TRIP_BUFFERS.includes(b)) return;
+    trip.buffer = b;
+    try { localStorage.setItem(BUF_KEY, String(b)); } catch (e) {}
+    renderBufferSetting();
+    refreshMapData();
+  }
+  function renderBufferSetting() {
+    document.querySelectorAll('#corridor-setting [data-buf]').forEach((b) => { const on = +b.dataset.buf === trip.buffer; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
+  }
+  const farFromMau = () => !!state.me && hav(state.me.lat, state.me.lon, MAU[1], MAU[0]) > 3;
+
+  function clearPickMarkers() { pick.markers.forEach((m) => m.remove()); pick.markers = []; }
+  async function enterPickMode() {
+    const data = await loadTripRoutes();
+    if (!data) { toast('Trip routes not available'); return; }
+    setFilters(false);
+    if (popup) { popup.remove(); popup = null; }
+    pick.on = true;
+    // on phones the list sheet would cover the destination pins: fold it to the peek bar
+    if (!isWide() && !$('#sheet').classList.contains('collapsed')) { pick.restoreSheet = true; setSheet(false); }
+    document.body.classList.add('picking');
+    $('#trip-pick').hidden = false;
+    renderRecentRow(data);
+    clearPickMarkers();
+    const bounds = new maplibregl.LngLatBounds();
+    for (const d of data.destinations) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'dest-pin' + (d.key === 'mau' ? ' home' : '') + (trip.dest && trip.dest.key === d.key ? ' current' : '');
+      el.dataset.key = d.key;
+      el.setAttribute('aria-label', 'Trip to ' + d.name);
+      // label first (above the dot) so neighbouring pins to the south stay tappable
+      el.innerHTML = '<span class="pin-label">' + esc(d.key === 'mau' ? 'Mau (home)' : d.name) + '</span><span class="pin-dot"><span>' + (d.key === 'mau' ? '⌂' : '') + '</span></span>';
+      el.addEventListener('click', (e) => { e.stopPropagation(); chooseDestination({ key: d.key, name: d.name }); });
+      pick.markers.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(d.dest).addTo(map));
+      bounds.extend(d.dest);
+    }
+    if (state.me) bounds.extend([state.me.lon, state.me.lat]);
+    try { map.fitBounds(bounds, { padding: pickPad(), duration: 600, maxZoom: 11 }); } catch (e) {}
+    map.once('moveend', () => spreadPickMarkers());
+    setTimeout(() => spreadPickMarkers(), 800);
+    layoutTopChrome();
+    renderResume();
+  }
+  function pickPad() {
+    const top = ($('#trip-pick').getBoundingClientRect().bottom || 110) + 30;
+    if (isWide()) return { top, bottom: 70, left: 90, right: 90 };
+    return { top, bottom: sheetHeight() + 50, left: 60, right: 60 };
+  }
+  // Nudge overlapping destination pins apart (small pixel offsets) so every pin and label stays visible and tappable.
+  function spreadPickMarkers() {
+    if (!pick.on || !pick.markers.length) return;
+    const items = pick.markers.map((m) => {
+      m.setOffset([0, 0]);
+      const ll = m.getLngLat();
+      const p = map.project(ll);
+      const el = m.getElement();
+      return { m, x: p.x, y: p.y, w: el.offsetWidth, h: el.offsetHeight, ox: 0, oy: 0 };
+    });
+    // element box: anchor bottom -> box is [x - w/2, y - h, x + w/2, y], plus offset
+    const box = (it) => ({ l: it.x + it.ox - it.w / 2, r: it.x + it.ox + it.w / 2, t: it.y + it.oy - it.h, b: it.y + it.oy });
+    for (let iter = 0; iter < 60; iter++) {
+      let moved = false;
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+        const A = box(items[i]), B = box(items[j]);
+        const gap = 3;
+        if (A.l < B.r + gap && B.l < A.r + gap && A.t < B.b + gap && B.t < A.b + gap) {
+          const overlapX = Math.min(A.r, B.r) - Math.max(A.l, B.l) + gap;
+          const overlapY = Math.min(A.b, B.b) - Math.max(A.t, B.t) + gap;
+          if (overlapX < overlapY) {
+            const dir = (items[i].x + items[i].ox) <= (items[j].x + items[j].ox) ? -1 : 1;
+            items[i].ox += dir * overlapX / 2; items[j].ox -= dir * overlapX / 2;
+          } else {
+            const dir = (items[i].y + items[i].oy) <= (items[j].y + items[j].oy) ? -1 : 1;
+            items[i].oy += dir * overlapY / 2; items[j].oy -= dir * overlapY / 2;
+          }
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    items.forEach((it) => it.m.setOffset([Math.round(it.ox), Math.round(it.oy)]));
+  }
+
+  function exitPickMode() {
+    if (!pick.on) return;
+    pick.on = false;
+    document.body.classList.remove('picking');
+    if (pick.restoreSheet) { pick.restoreSheet = false; if (!isWide() && !trip.dest) setSheet(true); }
+    $('#trip-pick').hidden = true;
+    clearPickMarkers();
+    layoutTopChrome();
+    renderResume();
+  }
+  function renderRecentRow(data) {
+    const row = $('#trip-recent');
+    const names = {};
+    (data.destinations || []).forEach((d) => (names[d.key] = d.name));
+    const chips = [];
+    for (const r of loadRecent()) {
+      if (r.key === 'mau' && farFromMau()) continue; // the Mau chip below covers it
+      chips.push('<button class="recent-chip" data-recent="' + esc(r.key) + '">' + esc(r.key === 'mau' ? 'Mau (home)' : (names[r.key] || r.name)) + '</button>');
+    }
+    if (farFromMau() && !chips.some((c) => c.includes('data-recent="mau"'))) chips.push('<button class="recent-chip home" data-recent="mau">⌂ Mau</button>');
+    row.innerHTML = chips.length ? '<span class="muted small recent-lbl">Recent</span>' + chips.join('') : '';
+    row.hidden = !chips.length;
+    row.querySelectorAll('[data-recent]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.recent;
+      const r = loadRecent().find((x) => x.key === k);
+      if (k.startsWith('charger:') && r) chooseDestination(r); else chooseDestination({ key: k, name: names[k] || k });
+    }));
+  }
+  async function chooseDestination(entry) {
+    exitPickMode();
+    if (entry.key.startsWith('charger:')) await setChargerTrip(entry);
+    else await setTrip(entry.key);
+  }
+
+  // "Trip here": route to a charger's coordinates. Online: OSRM from your location (or Mau). Offline: straight line with a note.
+  async function setChargerTrip(entry) {
+    const dest = { key: entry.key, name: entry.name, dest: entry.dest, charger: true };
+    trip.dest = dest;
+    const seq = ++trip.seq;
+    trip.loading = true; renderTripBar();
+    const start = state.me ? [state.me.lon, state.me.lat] : MAU;
+    const from = state.me ? 'Your location' : 'Mau';
+    let route = null;
+    const online = navigator.onLine;
+    if (hav(start[1], start[0], dest.dest[1], dest.dest[0]) <= 0.1) route = { coords: [], km: 0, min: 0, from, arrived: true, note: 'You are already there' };
+    if (!route && online) {
+      const r = await osrmRoute(start, dest.dest);
+      if (seq !== trip.seq) return;
+      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from, bundled: false };
+    }
+    if (!route) {
+      const why = online ? 'routing unavailable' : 'offline';
+      route = { coords: [start, dest.dest], km: hav(start[1], start[0], dest.dest[1], dest.dest[0]), min: 0, from, straight: true, note: 'straight line (' + why + '), not a road route' };
+    }
+    trip.route = route; trip.loading = false;
+    rememberTrip({ key: dest.key, name: dest.name, dest: dest.dest });
+    if (!map.getSource('trip')) return;
+    drawTripRoute();
+    refreshMapData();
+    fitTripRoute(route);
+    setSheet(isWide());
+    renderResume();
+  }
+  function fitTripRoute(route) {
+    try {
+      if (route && route.coords && route.coords.length >= 2) {
+        const b = route.coords.reduce((bb, c) => [Math.min(bb[0], c[0]), Math.min(bb[1], c[1]), Math.max(bb[2], c[0]), Math.max(bb[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+        map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: viewPad(20), duration: 600 });
+      }
+    } catch (e) {}
+  }
+
+  // resume bar: last trip, when no trip is active and not picking
+  let resumeDismissed = null;
+  function renderResume() {
+    const bar = $('#resume-bar'); if (!bar) return;
+    const last = loadRecent()[0];
+    const show = !!last && !trip.dest && !pick.on && resumeDismissed !== last.key + '|' + last.name;
+    bar.hidden = !show;
+    if (show) $('#resume-go').textContent = 'Resume trip to ' + (last.key === 'mau' ? 'Mau (home)' : last.name);
+    document.body.classList.toggle('has-resume', show);
+    layoutChrome();
+  }
+
   // ---------- max-map UI: peek bar, Filters menu, full-screen map, legend intro, desktop panel fold ----------
   function renderPeek() {
     const txt = $('#peek-text'), acts = $('#peek-acts');
@@ -812,10 +990,10 @@
   }
   function renderFiltersBadge() {
     const b = $('#filters-badge'); if (!b) return;
-    const n = state.hiddenOps.size + (state.highwaysOn === false ? 1 : 0);
+    const n = state.hiddenOps.size; // Highways moved to settings: not a filter
     b.hidden = n === 0;
     b.textContent = String(n);
-    $('#btn-filters').setAttribute('aria-label', 'Filters and trip' + (n ? ', ' + n + ' active' : ''));
+    $('#btn-filters').setAttribute('aria-label', 'Filters' + (n ? ', ' + n + ' active' : ''));
   }
 
   // full-screen map (not remembered across reloads)
@@ -868,18 +1046,17 @@
     document.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => toggleOp(b.dataset.op)));
     $('#chip-highways').addEventListener('click', toggleHighways);
     $('#chip-trip').addEventListener('click', openTripPicker);
-    $('#trip-close').addEventListener('click', () => ($('#trip-panel').hidden = true));
-    $('#trip-go').addEventListener('click', () => { const k = $('#trip-dest').value; if (!k) { toast('Choose a destination'); return; } $('#trip-panel').hidden = true; setTrip(k); });
-    $('#trip-clear').addEventListener('click', () => { $('#trip-panel').hidden = true; if (trip.dest) clearTrip(); });
+    $('#trip-pick-close').addEventListener('click', exitPickMode);
+    $('#resume-go').addEventListener('click', () => { const last = loadRecent()[0]; if (last) chooseDestination(last); });
+    $('#resume-dismiss').addEventListener('click', () => { const last = loadRecent()[0]; if (last) resumeDismissed = last.key + '|' + last.name; renderResume(); });
+    document.querySelectorAll('#corridor-setting [data-buf]').forEach((b) => b.addEventListener('click', () => setBuffer(+b.dataset.buf)));
     $('#tripbar-clear').addEventListener('click', clearTrip);
     $('#tripbar-change').addEventListener('click', openTripPicker);
-    document.querySelectorAll('#tripbar [data-buf]').forEach((b) => b.addEventListener('click', () => { trip.buffer = +b.dataset.buf; refreshMapData(); }));
     $('#btn-manage').addEventListener('click', () => { setFilters(false); $('#manage').hidden = false; renderManage(); });
     $('#btn-filters').addEventListener('click', (e) => { e.stopPropagation(); setFilters($('#filters').hidden); });
     $('#filters-close').addEventListener('click', () => setFilters(false));
     document.addEventListener('click', (e) => { const f = $('#filters'); if (!f.hidden && !e.target.closest('#filters') && !e.target.closest('#btn-filters')) setFilters(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#filters').hidden) setFilters(false); });
-    $('#chip-trip').addEventListener('click', () => setFilters(false));
     $('#peek-main').addEventListener('click', () => setSheet(true));
     $('#btn-full').addEventListener('click', () => setFullscreen(!document.body.classList.contains('fs')));
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs') && !IS_IOS) setFullscreen(false); });
@@ -931,6 +1108,8 @@
     }
     const tb = $('#tripbar');
     if (tb && !tb.hidden) bottom = Math.max(bottom, tb.getBoundingClientRect().bottom);
+    const tp = $('#trip-pick');
+    if (tp && !tp.hidden) bottom = Math.max(bottom, tp.getBoundingClientRect().bottom);
     if (bottom > 0) document.documentElement.style.setProperty('--chrome-b', Math.round(bottom) + 'px');
     layoutChrome();
   }
@@ -989,7 +1168,9 @@
     state.highwaysOn = loadHighways();
     addLayers();
     addHighlightRoads();
-    loadTripRoutes();
+    trip.buffer = loadBuffer();
+    renderBufferSetting();
+    loadTripRoutes().then(() => renderResume());
     refreshMapData();
     offlineStatus();
     legendIntro();
