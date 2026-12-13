@@ -562,7 +562,7 @@ test('trip: online route from current location, corridor filter, order, buffer, 
   await page.waitForSelector('#nearest-card .tag');
   await page.click('#chip-trip');
   await expect(page.locator('#trip-panel')).toBeVisible();
-  expect(await page.locator('#trip-dest option').count()).toBe(13);
+  expect(await page.locator('#trip-dest option').count()).toBe(14);
   await page.selectOption('#trip-dest', 'varanasi');
   await page.click('#trip-go');
   await expect(page.locator('#tripbar')).toBeVisible();
@@ -796,5 +796,153 @@ test('trip to Mau: online routes from current location; offline near Mau says al
   await page.click('#trip-go');
   await expect(page.locator('#trip-info')).toContainText("You're already in Mau");
   console.log('offline in Mau:', await page.locator('#trip-info').textContent());
+  await context.setOffline(false);
+});
+
+// Mock OSRM route service: direct distance depends on start; via route (3 coordinates in the path) has its own distance.
+async function mockRoutes(context, reqs, plan) {
+  await context.unroute(/router\.project-osrm\.org/);
+  await context.route(/router\.project-osrm\.org\/table\//, (r) => r.abort());
+  await context.route(/router\.project-osrm\.org\/route\//, (route) => {
+    const url = route.request().url();
+    reqs.push(url);
+    const path = url.split('/driving/')[1].split('?')[0].split(';').map((s) => s.split(',').map(Number));
+    const via = path.length > 2;
+    const km = plan(path[0], via);
+    const coords = via ? [path[0], path[1], path[2]] : [path[0], path[1]];
+    route.fulfill({ json: { code: 'Ok', routes: [{ distance: km * 1000, duration: km * 60, geometry: { type: 'LineString', coordinates: coords } }] } });
+  });
+}
+const distKm = (a, b) => { const kx = 100, ky = 110.6; return Math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * ky); };
+
+test('Ayodhya trip goes via Tanda: saved route, online from Mau side, not from Lucknow; return to Mau via Tanda', async ({ page, context }) => {
+  const data = await (await page.request.get('data/trip-routes.json')).json();
+  const ay = data.destinations.find((d) => d.key === 'ayodhya');
+  expect(ay.via && ay.via[0].name).toBe('Tanda');
+  const nearTanda = Math.min(...ay.coordinates.map((c) => distKm(c, ay.via[0].coordinates)));
+  console.log('saved Ayodhya route', ay.km, 'km', ay.min, 'min; closest point to Tanda', nearTanda.toFixed(2), 'km');
+  expect(nearTanda).toBeLessThan(0.5);
+
+  const reqs = [];
+  await mockRoutes(context, reqs, (start, via) => {
+    const fromLucknow = start[0] < 81.5;
+    if (via) return fromLucknow ? 250 : 186;
+    return fromLucknow ? 135 : 193;
+  });
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate'); // Mau
+  await page.waitForSelector('#nearest-card .tag');
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'ayodhya');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('via Tanda');
+  let withVia = reqs.filter((u) => u.split('/driving/')[1].split('?')[0].split(';').length === 3);
+  console.log('from Mau online:', await page.locator('#trip-info').textContent(), '| via requests', withVia.length);
+  expect(withVia.length).toBe(1);
+  expect(withVia[0]).toContain('82.66210,26.55110');
+  const n3 = await page.evaluate(() => document.querySelectorAll('#nearby-list li').length);
+  console.log('chargers within 3 km (online mock route Mau-Tanda-Ayodhya):', n3);
+  await page.screenshot({ path: SHOTS + '/20-trip-ayodhya-via-tanda.png' });
+
+  // from Lucknow: via route is much longer -> direct route, no "via Tanda"
+  await context.setGeolocation({ latitude: 26.8467, longitude: 80.9462, accuracy: 30 });
+  await page.waitForTimeout(1500);
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'ayodhya');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Your location → Ayodhya');
+  await page.waitForTimeout(500);
+  console.log('from Lucknow online:', await page.locator('#trip-info').textContent());
+  expect(await page.locator('#trip-info').textContent()).not.toContain('via Tanda');
+
+  // return to Mau online from Ayodhya: via Tanda
+  await context.setGeolocation({ latitude: 26.7922, longitude: 82.1998, accuracy: 30 });
+  await page.waitForTimeout(1500);
+  reqs.length = 0;
+  await mockRoutes(context, reqs, (start, via) => (via ? 185 : 203));
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'mau');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Your location → Mau');
+  console.log('Mau return from Ayodhya online:', await page.locator('#trip-info').textContent(), '| requests', reqs.length);
+  expect(await page.locator('#trip-info').textContent()).toContain('via Tanda');
+  expect(reqs.some((u) => u.includes('82.66210,26.55110'))).toBe(true);
+});
+
+test('Ayodhya trip offline from Mau uses the saved route through Tanda; Mau return offline from Ayodhya reverses it', async ({ page, context }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
+  await page.reload();
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag');
+  await context.setOffline(true);
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'ayodhya');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('saved Mau route (offline)');
+  const chk = await page.evaluate(async () => {
+    const ay = (await (await fetch('data/trip-routes.json')).json()).destinations.find((d) => d.key === 'ayodhya');
+    return { drawn: window.__pev.trip.route.coords.length, saved: ay.coordinates.length, km: ay.km };
+  });
+  const n = await page.locator('#nearby-list li').count();
+  console.log('offline Ayodhya:', await page.locator('#trip-info').textContent(), JSON.stringify(chk), 'chargers listed', n);
+  expect(chk.drawn).toBe(chk.saved);
+  expect(await page.locator('#trip-info').textContent()).toContain('via Tanda');
+  expect(n).toBeGreaterThan(0);
+
+  await context.setGeolocation({ latitude: 26.7922, longitude: 82.1998, accuracy: 30 });
+  await page.waitForTimeout(1500);
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'mau');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Ayodhya → Mau');
+  const rev = await page.evaluate(async () => {
+    const ay = (await (await fetch('data/trip-routes.json')).json()).destinations.find((d) => d.key === 'ayodhya');
+    const r = window.__pev.trip.route.coords;
+    return r.length === ay.coordinates.length && JSON.stringify(r[0]) === JSON.stringify(ay.coordinates[ay.coordinates.length - 1]);
+  });
+  console.log('offline Mau return from Ayodhya:', await page.locator('#trip-info').textContent(), 'reversed', rev);
+  expect(rev).toBe(true);
+  expect(await page.locator('#trip-info').textContent()).toContain('via Tanda');
+  await context.setOffline(false);
+});
+
+test('Muzaffarpur trip: bundled Mau route offline, destination listed, chargers along corridor', async ({ page, context }) => {
+  await page.goto('./');
+  await ready(page);
+  const data = await (await page.request.get('data/trip-routes.json')).json();
+  const mz = data.destinations.find((d) => d.key === 'muzaffarpur');
+  expect(mz).toBeTruthy();
+  expect(Math.abs(mz.dest[0] - 85.39)).toBeLessThan(0.01);
+  expect(Math.abs(mz.dest[1] - 26.12)).toBeLessThan(0.01);
+  expect(mz.coordinates.length).toBeGreaterThan(50);
+  expect(mz.km).toBeGreaterThan(200);
+  expect(mz.km).toBeLessThan(250);
+  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
+  await page.reload();
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag');
+  await context.setOffline(true);
+  await page.click('#chip-trip');
+  const opts = await page.locator('#trip-dest option').allTextContents();
+  expect(opts.some((t) => /Muzaffarpur/.test(t))).toBe(true);
+  await page.selectOption('#trip-dest', 'muzaffarpur');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Muzaffarpur');
+  await expect(page.locator('#trip-info')).toContainText('saved Mau route (offline)');
+  const chk = await page.evaluate(async () => {
+    const m = (await (await fetch('data/trip-routes.json')).json()).destinations.find((d) => d.key === 'muzaffarpur');
+    const c = window.__pev.trip;
+    return { drawn: c.route.coords.length, saved: m.coordinates.length, buffer: c.buffer, end: c.route.coords[c.route.coords.length - 1] };
+  });
+  const n = await page.locator('#nearby-list li').count();
+  console.log('offline Muzaffarpur:', await page.locator('#trip-info').textContent(), JSON.stringify(chk), 'chargers listed', n);
+  expect(chk.drawn).toBe(chk.saved);
+  expect(n).toBeGreaterThan(0);
+  await page.screenshot({ path: SHOTS + '/21-trip-muzaffarpur.png' });
   await context.setOffline(false);
 });

@@ -265,16 +265,16 @@
     if (!trip.dest) return;
     const r = trip.route;
     let txt = trip.loading ? 'Getting route…' : !r ? 'Route unavailable' : r.arrived ? "You're already in Mau" :
-      r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + ' · ' + (trip._n || 0) + ' chargers within ' + trip.buffer + ' km';
+      r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + (r.via ? ' · via ' + r.via : '') + ' · ' + (trip._n || 0) + ' chargers within ' + trip.buffer + ' km';
     if (r && r.note && !r.arrived) txt += ' · ' + r.note;
     $('#trip-info').textContent = txt;
     document.querySelectorAll('#tripbar [data-buf]').forEach((b) => b.classList.toggle('sel', +b.dataset.buf === trip.buffer));
   }
-  async function osrmRoute(a, b) {
+  async function osrmRoute(a, b, via) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
     try {
-      const url = 'https://router.project-osrm.org/route/v1/driving/' + a[0].toFixed(5) + ',' + a[1].toFixed(5) + ';' + b[0].toFixed(5) + ',' + b[1].toFixed(5) + '?overview=full&geometries=geojson';
+      const url = 'https://router.project-osrm.org/route/v1/driving/' + a[0].toFixed(5) + ',' + a[1].toFixed(5) + ';' + (via || []).map((v) => v[0].toFixed(5) + ',' + v[1].toFixed(5) + ';').join('') + b[0].toFixed(5) + ',' + b[1].toFixed(5) + '?overview=full&geometries=geojson';
       const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
       if (!res.ok) return null;
       const d = await res.json();
@@ -282,6 +282,23 @@
       return d.routes[0];
     } catch (e) { return null; } finally { clearTimeout(t); }
   }
+  const viaPoints = (d) => ((d && d.via) || []).map((v) => v.coordinates);
+  const viaNames = (list) => list.map((v) => v.name).filter(Boolean).join(', ');
+  async function osrmRoutePreferVia(start, end, vias) {
+    const direct = await osrmRoute(start, end);
+    if (!vias || !vias.length) return { r: direct, via: [] };
+    const withVia = await osrmRoute(start, end, viaPoints({ via: vias }));
+    if (!withVia) return { r: direct, via: [] };
+    if (!direct) return { r: withVia, via: vias };
+    const ratio = Math.max(...vias.map((v) => v.max_ratio || 1.25));
+    return withVia.distance <= direct.distance * ratio ? { r: withVia, via: vias } : { r: direct, via: [] };
+  }
+  // via-points that apply on the way home to Mau: those of destinations whose saved Mau route passes the via town
+  // ...but only when starting near that destination (within 40 km), e.g. near Ayodhya, not from Lucknow.
+  const mauVias = (data, here) => data.destinations
+    .filter((d) => d.via && d.via.length && hav(here[1], here[0], d.dest[1], d.dest[0]) <= 40)
+    .flatMap((d) => d.via);
+
   // Trip to Mau (return home). Online: OSRM from the current location. Offline: reverse the saved Mau -> town route
   // when you are near one of the saved towns, otherwise a straight line to Mau with a note.
   async function mauRoute(data, online) {
@@ -289,8 +306,8 @@
     const dMau = here ? hav(here[1], here[0], MAU[1], MAU[0]) : 0;
     if (!here || dMau <= 3) return { coords: [], km: 0, min: 0, from: here ? 'Your location' : 'Mau', arrived: true, note: "You're already in Mau" };
     if (online) {
-      const r = await osrmRoute(here, MAU);
-      if (r) return { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: 'Your location', bundled: false };
+      const { r, via } = await osrmRoutePreferVia(here, MAU, mauVias(data, here));
+      if (r) return { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: 'Your location', bundled: false, via: viaNames(via) };
     }
     let best = null, bd = Infinity;
     for (const d of data.destinations) {
@@ -301,6 +318,7 @@
     const why = online ? 'routing unavailable' : 'offline';
     if (best && bd <= 15) {
       return { coords: best.coordinates.slice().reverse(), km: best.km, min: best.min, from: best.name, bundled: true,
+        via: viaNames(best.via || []),
         note: 'saved ' + best.name + ' → Mau route (' + why + ')' + (bd > 2 ? '; starts in ' + best.name + ', ~' + Math.round(bd) + ' km from you' : '') };
     }
     return { coords: [here, MAU], km: dMau, min: 0, from: 'Your location', straight: true,
@@ -314,7 +332,7 @@
     trip.dest = dest;
     const seq = ++trip.seq;
     trip.loading = true; renderTripBar();
-    const bundled = () => ({ coords: dest.coordinates, km: dest.km, min: dest.min, from: 'Mau', bundled: true });
+    const bundled = () => ({ coords: dest.coordinates, km: dest.km, min: dest.min, from: 'Mau', bundled: true, via: viaNames(dest.via || []) });
     let route = null;
     const online = navigator.onLine;
     if (dest.key === 'mau') {
@@ -323,9 +341,9 @@
     } else {
     if (online) {
       const start = state.me ? [state.me.lon, state.me.lat] : MAU;
-      const r = await osrmRoute(start, dest.dest);
+      const { r, via } = await osrmRoutePreferVia(start, dest.dest, dest.via || []);
       if (seq !== trip.seq) return;
-      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: state.me ? 'Your location' : 'Mau', bundled: false };
+      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: state.me ? 'Your location' : 'Mau', bundled: false, via: viaNames(via) };
     }
     }
     if (!route && dest.key !== 'mau') {
