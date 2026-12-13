@@ -357,19 +357,16 @@
       route.noteInfo = { k: 'savedMau', online, away };
     }
     trip.route = route; trip.loading = false;
-    rememberTrip({ key: dest.key, name: dest.name });
-    if (!map.getSource('trip')) { renderResume(); return; }
+    if (!map.getSource("trip")) return;
     drawTripRoute();
     refreshMapData();
     fitTripRoute(route);
     setSheet(isWide());
-    renderResume();
   }
   function clearTrip() {
     trip.seq++; trip.dest = null; trip.route = null; trip.loading = false;
     drawTripRoute();
     refreshMapData();
-    renderResume();
     toast(t('tripCleared'));
   }
   function openTripPicker() {
@@ -802,20 +799,10 @@
 
 
 
-  // ---------- trip picker on the main map, recent trips, resume, "Trip here" ----------
-  const RECENT_KEY = 'pev-recent-trips-v1';
+  // ---------- trip picker on the main map, "Trip here" ----------
   const BUF_KEY = 'pev-trip-buffer-v1';
   const pick = { on: false, markers: [] };
   Object.defineProperty(state, 'picking', { get: () => pick.on });
-  function loadRecent() {
-    try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a.filter((x) => x && x.key && x.name) : []; } catch (e) { return []; }
-  }
-  function saveRecent(list) { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 3))); } catch (e) {} }
-  function rememberTrip(entry) {
-    const list = loadRecent().filter((x) => x.key !== entry.key);
-    list.unshift(entry);
-    saveRecent(list);
-  }
   function loadBuffer() { try { const b = +localStorage.getItem(BUF_KEY); return TRIP_BUFFERS.includes(b) ? b : 1; } catch (e) { return 1; } }
   function setBuffer(b) {
     if (!TRIP_BUFFERS.includes(b)) return;
@@ -827,7 +814,6 @@
   function renderBufferSetting() {
     document.querySelectorAll('#corridor-setting [data-buf]').forEach((b) => { const on = +b.dataset.buf === trip.buffer; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
   }
-  const farFromMau = () => !!state.me && hav(state.me.lat, state.me.lon, MAU[1], MAU[0]) > 3;
 
   function clearPickMarkers() { pick.markers.forEach((m) => m.remove()); pick.markers = []; }
   async function enterPickMode() {
@@ -840,7 +826,6 @@
     if (!isWide() && !$('#sheet').classList.contains('collapsed')) { pick.restoreSheet = true; setSheet(false); }
     document.body.classList.add('picking');
     $('#trip-pick').hidden = false;
-    renderRecentRow(data);
     clearPickMarkers();
     const bounds = new maplibregl.LngLatBounds();
     for (const d of data.destinations) {
@@ -860,7 +845,6 @@
     map.once('moveend', () => spreadPickMarkers());
     setTimeout(() => spreadPickMarkers(), 800);
     layoutTopChrome();
-    renderResume();
   }
   function pickPad() {
     const top = ($('#trip-pick').getBoundingClientRect().bottom || 110) + 30;
@@ -910,25 +894,6 @@
     $('#trip-pick').hidden = true;
     clearPickMarkers();
     layoutTopChrome();
-    renderResume();
-  }
-  function renderRecentRow(data) {
-    const row = $('#trip-recent');
-    const names = {};
-    (data.destinations || []).forEach((d) => (names[d.key] = d.name));
-    const chips = [];
-    for (const r of loadRecent()) {
-      if (r.key === 'mau' && farFromMau()) continue; // the Mau chip below covers it
-      chips.push('<button class="recent-chip" data-recent="' + esc(r.key) + '">' + esc(r.key === 'mau' ? t('mauHome') : (r.key.startsWith('charger:') ? r.name : placeName(r.key, names[r.key] || r.name))) + '</button>');
-    }
-    if (farFromMau() && !chips.some((c) => c.includes('data-recent="mau"'))) chips.push('<button class="recent-chip home" data-recent="mau">⌂ ' + esc(placeName('mau', 'Mau')) + '</button>');
-    row.innerHTML = chips.length ? '<span class="muted small recent-lbl">' + esc(t('recent')) + '</span>' + chips.join('') : '';
-    row.hidden = !chips.length;
-    row.querySelectorAll('[data-recent]').forEach((b) => b.addEventListener('click', () => {
-      const k = b.dataset.recent;
-      const r = loadRecent().find((x) => x.key === k);
-      if (k.startsWith('charger:') && r) chooseDestination(r); else chooseDestination({ key: k, name: names[k] || k });
-    }));
   }
   async function chooseDestination(entry) {
     exitPickMode();
@@ -958,13 +923,11 @@
       route = { coords: [start, dest.dest], km: hav(start[1], start[0], dest.dest[1], dest.dest[0]), min: 0, from, fromKey, straight: true, noteInfo: { k: 'straight', online } };
     }
     trip.route = route; trip.loading = false;
-    rememberTrip({ key: dest.key, name: dest.name, dest: dest.dest });
     if (!map.getSource('trip')) return;
     drawTripRoute();
     refreshMapData();
     fitTripRoute(route);
     setSheet(isWide());
-    renderResume();
   }
   function fitTripRoute(route) {
     try {
@@ -975,17 +938,6 @@
     } catch (e) {}
   }
 
-  // resume bar: last trip, when no trip is active and not picking
-  let resumeDismissed = null;
-  function renderResume() {
-    const bar = $('#resume-bar'); if (!bar) return;
-    const last = loadRecent()[0];
-    const show = !!last && !trip.dest && !pick.on && resumeDismissed !== last.key + '|' + last.name;
-    bar.hidden = !show;
-    if (show) $('#resume-go').textContent = t('resumeTripTo', { name: last.key === 'mau' ? t('mauHome') : last.key.startsWith('charger:') ? last.name : placeName(last.key, last.name) });
-    document.body.classList.toggle('has-resume', show);
-    layoutChrome();
-  }
 
   // ---------- language switching ----------
   const fromName = (r) => r.fromKey === 'me' || r.from === 'Your location' ? t('yourLocation') : placeName(r.fromKey, r.from);
@@ -1027,10 +979,9 @@
     refreshMapData();
     renderManage();
     offlineStatus();
-    renderResume();
     if (state.versionLoaded) showVersion();
     const li = $('#legend-intro'); if (li && !li.hidden) li.innerHTML = $('#legend').innerHTML;
-    if (pick.on) { loadTripRoutes().then((d) => { if (d && pick.on) { renderRecentRow(d); relabelPins(d); } }); }
+    if (pick.on) { loadTripRoutes().then((d) => { if (d && pick.on) relabelPins(d); }); }
     if (map.getLayer('nearest-label')) map.setLayoutProperty('nearest-label', 'text-field', t('mapNearest'));
     if (popup) { popup.remove(); popup = null; } // reopened in the new language on the next tap
     layoutTopChrome();
@@ -1141,8 +1092,6 @@
     $('#chip-highways').addEventListener('click', toggleHighways);
     $('#chip-trip').addEventListener('click', openTripPicker);
     $('#trip-pick-close').addEventListener('click', exitPickMode);
-    $('#resume-go').addEventListener('click', () => { const last = loadRecent()[0]; if (last) chooseDestination(last); });
-    $('#resume-dismiss').addEventListener('click', () => { const last = loadRecent()[0]; if (last) resumeDismissed = last.key + '|' + last.name; renderResume(); });
     document.querySelectorAll('#corridor-setting [data-buf]').forEach((b) => b.addEventListener('click', () => setBuffer(+b.dataset.buf)));
     $('#tripbar-clear').addEventListener('click', clearTrip);
     $('#tripbar-change').addEventListener('click', openTripPicker);
@@ -1266,7 +1215,6 @@
     addHighlightRoads();
     trip.buffer = loadBuffer();
     renderBufferSetting();
-    loadTripRoutes().then(() => renderResume());
     refreshMapData();
     offlineStatus();
     legendIntro();
