@@ -8,6 +8,10 @@
   const MAU = [83.56, 25.94];
   const isWide = () => window.innerWidth >= 800;
   const $ = (s) => document.querySelector(s);
+  // ---------- language (en / hi), see i18n.js ----------
+  const I18N = window.PEV_I18N;
+  const t = (k, v) => I18N.t(k, v);
+  const placeName = (key, name) => I18N.place(key, name);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const state = { chargers: [], byId: {}, hidden: new Set(), hiddenOps: new Set(), me: null, nearest: null, mapInfo: null, mapCached: false };
@@ -23,15 +27,15 @@
       x = Math.cos(lat1 * p) * Math.sin(lat2 * p) - Math.sin(lat1 * p) * Math.cos(lat2 * p) * Math.cos((lon2 - lon1) * p);
     return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((Math.atan2(y, x) / p + 360) % 360) / 45) % 8];
   }
-  const fmtKm = (d) => d < 1 ? Math.round(d * 1000) + ' m' : d < 10 ? d.toFixed(1) + ' km' : Math.round(d) + ' km';
+  const fmtKm = (d) => d < 1 ? Math.round(d * 1000) + ' ' + t('m') : (d < 10 ? d.toFixed(1) : Math.round(d)) + ' ' + t('km');
   const kind = (c) => c.inactive ? 'inactive' : 'dc';
   const COLORS = { dc: '#0b7a4d', inactive: '#c4c4c4' };
-  const LABEL = { dc: 'Car DC fast', inactive: 'Reported inactive' };
+  const LABEL = { get dc() { return t('carDcFast'); }, get inactive() { return t('reportedInactive'); } };
   function toast(msg, ms) {
-    const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms || 2600);
+    const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); if (popup) { popupClearTries = 0; schedulePopupClear(popup, 30); } toast._t = setTimeout(() => (t.hidden = true), ms || 2600);
   }
   function specLine(c) {
-    return [c.kw ? c.kw + ' kW' : '', c.connectors || '', c.ports ? c.ports + (c.ports > 1 ? ' ports' : ' port') : ''].filter(Boolean).join(' · ');
+    return [c.kw ? c.kw + ' kW' : '', c.connectors || '', c.ports ? t(c.ports > 1 ? 'portsN' : 'port1', { n: c.ports }) : ''].filter(Boolean).join(' · ');
   }
 
   // ---------- PMTiles from a cached Blob (offline) ----------
@@ -85,8 +89,8 @@
       document.querySelectorAll('[data-op="' + g.key + '"]').forEach((b) => {
         b.classList.toggle('off', off);
         b.setAttribute('aria-pressed', String(!off));
-        b.innerHTML = '<span class="ck">' + (off ? '✕' : '✓') + '</span> ' + esc(g.short) + ' <span class="cnt">' + n + '</span>' + (off ? ' <span class="st">hidden</span>' : '');
-        b.title = (off ? 'Show ' : 'Hide ') + g.label + ' stations (' + n + ')';
+        b.innerHTML = '<span class="ck">' + (off ? '✕' : '✓') + '</span> ' + esc(g.short) + ' <span class="cnt">' + n + '</span>' + (off ? ' <span class="st">' + esc(t('hidden')) + '</span>' : '');
+        b.title = t(off ? 'showOp' : 'hideOp', { op: g.label, n });
       });
     }
   }
@@ -94,7 +98,7 @@
     if (state.hiddenOps.has(key)) state.hiddenOps.delete(key); else state.hiddenOps.add(key);
     saveOps(); refreshMapData(); renderManage();
     const g = OP_GROUPS.find((x) => x.key === key);
-    toast(state.hiddenOps.has(key) ? g.label + ' stations hidden' : g.label + ' stations shown');
+    toast(t(state.hiddenOps.has(key) ? 'opHidden' : 'opShown', { op: g.label }));
   }
 
   // ---------- map ----------
@@ -130,8 +134,8 @@
     const b = $('#chip-highways'); if (!b) return;
     b.classList.toggle('off', !on);
     b.setAttribute('aria-pressed', String(on));
-    b.innerHTML = '<i class="sw" aria-hidden="true"></i><span class="ck">' + (on ? '✓' : '✕') + '</span> Highways' + (on ? '' : ' <span class="st">hidden</span>');
-    b.title = (on ? 'Hide' : 'Show') + ' highlighted highways (Purvanchal Expressway, NH 24, divided highways)';
+    b.innerHTML = '<i class="sw" aria-hidden="true"></i><span class="ck">' + (on ? '✓' : '✕') + '</span> ' + esc(t('highways')) + (on ? '' : ' <span class="st">' + esc(t('hidden')) + '</span>');
+    b.title = t('highwaysTitle');
     const lg = $('#legend-hw'); if (lg) lg.classList.toggle('off', !on);
     for (const l of ['highlight-casing', 'highlight-line']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
   }
@@ -140,7 +144,7 @@
     try { localStorage.setItem(HW_KEY, state.highwaysOn ? '1' : '0'); } catch (e) {}
     renderHighwayChip();
     renderFiltersBadge();
-    toast(state.highwaysOn ? 'Highlighted highways shown' : 'Highlighted highways hidden');
+    toast(t(state.highwaysOn ? 'hwShown' : 'hwHidden'));
   }
   async function addHighlightRoads() {
     let gj = null;
@@ -168,11 +172,11 @@
       const hit = map.queryRenderedFeatures(bb, { layers: ['highlight-line'] })[0];
       if (!hit) return;
       const pr = hit.properties;
-      const label = pr.kind === 'divided' ? pr.name + ' · divided highway' : pr.name;
+      const label = pr.kind === 'divided' ? pr.name + ' · ' + t('dividedHighway') : pr.name;
       if (popup) popup.remove();
       popup = new maplibregl.Popup({ offset: 6, closeButton: true, maxWidth: '240px' }).setLngLat(e.lngLat)
-        .setHTML('<div class="pop"><b>' + esc(label) + '</b><div class="kv muted small">Highlighted highway · © OpenStreetMap</div></div>').addTo(map);
-      keepPopupClear(popup);
+        .setHTML('<div class="pop"><b>' + esc(label) + '</b><div class="kv muted small">' + esc(t('highlightedHighway')) + ' · © OpenStreetMap</div></div>').addTo(map);
+      keepPopupClear(popup); watchPopupSize(popup);
     });
   }
 
@@ -204,9 +208,9 @@
     if (!c) return '';
     const ph = realPhone(c), app = operatorApp(c);
     return '<div class="acts" data-id="' + esc(c.id) + '">' +
-      '<a class="act dir" href="' + esc(directionsUrl(c)) + '" target="_blank" rel="noopener" data-act="directions">Directions</a>' +
-      (ph ? '<a class="act call" href="tel:' + esc(ph.tel) + '" data-act="call" title="' + esc(ph.text) + '">Call</a>' : '') +
-      (app ? '<a class="act app" href="' + esc(IS_IOS ? app.ios : app.android) + '" target="_blank" rel="noopener" data-act="app" title="Open ' + esc(app.label) + ' in the ' + (IS_IOS ? 'App Store' : 'Play Store') + '">Open app</a>' : '') +
+      '<a class="act dir" href="' + esc(directionsUrl(c)) + '" target="_blank" rel="noopener" data-act="directions">' + esc(t('directions')) + '</a>' +
+      (ph ? '<a class="act call" href="tel:' + esc(ph.tel) + '" data-act="call" title="' + esc(ph.text) + '">' + esc(t('call')) + '</a>' : '') +
+      (app ? '<a class="act app" href="' + esc(IS_IOS ? app.ios : app.android) + '" target="_blank" rel="noopener" data-act="app" title="' + esc(t('openAppTitle', { app: app.label, store: IS_IOS ? 'App Store' : 'Play Store' })) + '">' + esc(t('openApp')) + '</a>' : '') +
       '</div>';
   }
 
@@ -266,9 +270,9 @@
     if (chip) { chip.classList.toggle('on', !!trip.dest); chip.setAttribute('aria-pressed', String(!!trip.dest)); }
     if (!trip.dest) return;
     const r = trip.route;
-    let txt = trip.loading ? 'Getting route…' : !r ? 'Route unavailable' : r.arrived ? "You're already in Mau" :
-      r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + (r.via ? ' · via ' + r.via : '') + ' · ' + (trip._n || 0) + ' chargers within ' + trip.buffer + ' km';
-    if (r && r.note && !r.arrived) txt += ' · ' + r.note;
+    let txt = trip.loading ? t('gettingRoute') : !r ? t('routeUnavailable') : r.arrived ? (r.noteInfo ? noteText(r) : t('alreadyMau')) :
+      tripSummary(r) + ' · ' + t('chargersWithin', { n: trip._n || 0, km: trip.buffer });
+    if (r && r.noteInfo && !r.arrived) txt += ' · ' + noteText(r);
     $('#trip-info').textContent = txt;
   }
   async function osrmRoute(a, b, via) {
@@ -305,10 +309,10 @@
   async function mauRoute(data, online) {
     const here = state.me ? [state.me.lon, state.me.lat] : null;
     const dMau = here ? hav(here[1], here[0], MAU[1], MAU[0]) : 0;
-    if (!here || dMau <= 3) return { coords: [], km: 0, min: 0, from: here ? 'Your location' : 'Mau', arrived: true, note: "You're already in Mau" };
+    if (!here || dMau <= 3) return { coords: [], km: 0, min: 0, from: here ? 'Your location' : 'Mau', arrived: true, noteInfo: { k: 'alreadyMau' } };
     if (online) {
       const { r, via } = await osrmRoutePreferVia(here, MAU, mauVias(data, here));
-      if (r) return { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: 'Your location', bundled: false, via: viaNames(via) };
+      if (r) return { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: 'Your location', fromKey: 'me', bundled: false, via: viaNames(via) };
     }
     let best = null, bd = Infinity;
     for (const d of data.destinations) {
@@ -318,22 +322,22 @@
     }
     const why = online ? 'routing unavailable' : 'offline';
     if (best && bd <= 15) {
-      return { coords: best.coordinates.slice().reverse(), km: best.km, min: best.min, from: best.name, bundled: true,
+      return { coords: best.coordinates.slice().reverse(), km: best.km, min: best.min, from: best.name, fromKey: best.key, bundled: true,
         via: viaNames(best.via || []),
-        note: 'saved ' + best.name + ' → Mau route (' + why + ')' + (bd > 2 ? '; starts in ' + best.name + ', ~' + Math.round(bd) + ' km from you' : '') };
+        noteInfo: { k: 'savedReturn', name: best.name, key: best.key, online, far: bd > 2 ? Math.round(bd) : 0 } };
     }
-    return { coords: [here, MAU], km: dMau, min: 0, from: 'Your location', straight: true,
-      note: 'straight line to Mau (' + why + '), not a road route' };
+    return { coords: [here, MAU], km: dMau, min: 0, from: 'Your location', fromKey: 'me', straight: true,
+      noteInfo: { k: 'straightMau', online } };
   }
 
   async function setTrip(key) {
     const data = await loadTripRoutes();
     const dest = data && data.destinations.find((d) => d.key === key);
-    if (!dest) { toast('Trip routes not available'); return; }
+    if (!dest) { toast(t('routesUnavailable')); return; }
     trip.dest = dest;
     const seq = ++trip.seq;
     trip.loading = true; renderTripBar();
-    const bundled = () => ({ coords: dest.coordinates, km: dest.km, min: dest.min, from: 'Mau', bundled: true, via: viaNames(dest.via || []) });
+    const bundled = () => ({ coords: dest.coordinates, km: dest.km, min: dest.min, from: 'Mau', fromKey: 'mau', bundled: true, via: viaNames(dest.via || []) });
     let route = null;
     const online = navigator.onLine;
     if (dest.key === 'mau') {
@@ -344,13 +348,13 @@
       const start = state.me ? [state.me.lon, state.me.lat] : MAU;
       const { r, via } = await osrmRoutePreferVia(start, dest.dest, dest.via || []);
       if (seq !== trip.seq) return;
-      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: state.me ? 'Your location' : 'Mau', bundled: false, via: viaNames(via) };
+      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: state.me ? 'Your location' : 'Mau', fromKey: state.me ? 'me' : 'mau', bundled: false, via: viaNames(via) };
     }
     }
     if (!route && dest.key !== 'mau') {
       route = bundled();
       const away = state.me && hav(state.me.lat, state.me.lon, 25.94, 83.56) > 2;
-      route.note = (online ? 'saved Mau route (routing unavailable)' : 'saved Mau route (offline)') + (away ? '; starts from Mau, not your location' : '');
+      route.noteInfo = { k: 'savedMau', online, away };
     }
     trip.route = route; trip.loading = false;
     rememberTrip({ key: dest.key, name: dest.name });
@@ -366,7 +370,7 @@
     drawTripRoute();
     refreshMapData();
     renderResume();
-    toast('Trip cleared');
+    toast(t('tripCleared'));
   }
   function openTripPicker() {
     if (pick.on) exitPickMode(); else enterPickMode();
@@ -414,7 +418,7 @@
     map.addLayer({ id: 'nearest-dot', type: 'circle', source: 'nearest', paint: { 'circle-radius': 10, 'circle-color': '#f97316', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
     map.addLayer({
       id: 'nearest-label', type: 'symbol', source: 'nearest',
-      layout: { 'text-field': 'Nearest', 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-offset': [0, -1.7], 'text-anchor': 'bottom', 'text-allow-overlap': true },
+      layout: { 'text-field': t('mapNearest'), 'text-font': ['Noto Sans Medium', 'Noto Sans Devanagari Regular v1'], 'text-size': 12, 'text-offset': [0, -1.7], 'text-anchor': 'bottom', 'text-allow-overlap': true },
       paint: { 'text-color': '#c2410c', 'text-halo-color': '#fff', 'text-halo-width': 2 }
     });
     map.addLayer({ id: 'me-dot', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': '#2563eb', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
@@ -428,6 +432,7 @@
     }
     map.on('moveend', () => { if (!state.me) renderNearby(); });
     map.on('moveend', () => { if (pick.on) spreadPickMarkers(); });
+    map.on('moveend', () => { if (popup) { popupClearTries = 0; schedulePopupClear(popup, 30); } });
   }
 
   let popup;
@@ -441,7 +446,7 @@
     }
     const k = kind(c);
     const rr = state.me && roadDataFor() ? roadDataFor().byId[c.id] : null;
-    const d = state.me ? (rr ? fmtKm(rr.km) + ' by road' + (rr.sec != null ? ' · ' + fmtMin(rr.sec) : '') + ' (' + fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) + ' straight-line)' : '~' + fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) + ' straight-line from you') : '';
+    const d = state.me ? (rr ? fmtKm(rr.km) + ' ' + t('byRoad') + (rr.sec != null ? ' · ' + fmtMin(rr.sec) : '') + ' ' + t('straightLineParen', { d: fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) }) : t('straightFromYou', { d: fmtKm(hav(state.me.lat, state.me.lon, c.lat, c.lon)) })) : '';
     const html = '<div class="pop"><h3>' + esc(c.name) + '</h3>' +
       '<div class="meta"><span class="badge" style="background:' + COLORS[k] + '">' + LABEL[k] + '</span>' + esc(c.operator || '') + '</div>' +
       (specLine(c) ? '<div class="kv">⚡ ' + esc(specLine(c)) + '</div>' : '') +
@@ -451,15 +456,15 @@
       (c.phone ? '<div class="kv">📞 <a href="tel:' + esc(c.phone.replace(/\s/g, '')) + '">' + esc(c.phone) + '</a></div>' : '') +
       (d ? '<div class="kv">↔ ' + d + '</div>' : '') +
       (c.notes ? '<div class="kv muted">' + esc(c.notes.join(' ')) + '</div>' : '') +
-      '<div class="src">Source: ' + c.sources.map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>').join(', ') + '</div>' +
+      '<div class="src">' + esc(t('source')) + ' ' + c.sources.map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>').join(', ') + '</div>' +
       actionsHTML(c) +
-      '<div class="pop-row"><button class="btn trip-here" data-trip-here="' + esc(c.id) + '">🔍 Trip here</button>' +
-      '<button class="btn" data-hide="' + esc(c.id) + '">Hide this charger</button></div></div>';
+      '<div class="pop-row"><button class="btn trip-here" data-trip-here="' + esc(c.id) + '">' + esc(t('tripHere')) + '</button>' +
+      '<button class="btn" data-hide="' + esc(c.id) + '">' + esc(t('hideThis')) + '</button></div></div>';
     if (popup) popup.remove();
     popup = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat([c.lon, c.lat]).setHTML(html).addTo(map);
-    keepPopupClear(popup);
+    keepPopupClear(popup); watchPopupSize(popup);
     const b = popup.getElement().querySelector('[data-hide]');
-    b.addEventListener('click', () => { setHidden(c.id, true); popup.remove(); toast('Hidden. Restore it in ⚙ Manage.'); });
+    b.addEventListener('click', () => { setHidden(c.id, true); popup.remove(); toast(t('hiddenRestore')); });
     const th = popup.getElement().querySelector('[data-trip-here]');
     if (th) th.addEventListener('click', () => { popup.remove(); popup = null; exitPickMode(); chooseDestination({ key: 'charger:' + c.id, name: c.name, dest: [c.lon, c.lat] }); });
   }
@@ -467,16 +472,37 @@
   // Keep a popup that opens near the top of the screen from sliding under the header, chip row or trip bar.
   function keepPopupClear(pp) {
     if (!pp) return;
-    requestAnimationFrame(() => setTimeout(() => {
-      const el = pp.getElement && pp.getElement(); if (!el || !el.isConnected) return;
-      let limit = 0;
-      for (const sel of ['#topbar .iconbtn', '#topbar .pillbtn', '#filters', '#tripbar', '#trip-pick', '#legend-intro']) {
-        document.querySelectorAll(sel).forEach((c) => { if (c.hidden) return; const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).display !== 'none') limit = Math.max(limit, r.bottom); });
-      }
-      limit += 8;
-      const r = el.getBoundingClientRect();
-      if (r.top < limit) map.panBy([0, r.top - limit], { duration: 300 });
-    }, 0));
+    popupClearTries = 0;
+    schedulePopupClear(pp);
+  }
+  let popupClearTries = 0, popupClearTimer = null;
+  function schedulePopupClear(pp, delay) {
+    clearTimeout(popupClearTimer);
+    popupClearTimer = setTimeout(() => adjustPopupClear(pp), delay || 0);
+  }
+  function adjustPopupClear(pp) {
+    const el = pp && pp.getElement && pp.getElement(); if (!el || !el.isConnected) return;
+    // a fly-to / fit animation is still moving the popup: check again when it ends
+    if (map.isMoving()) { map.once('moveend', () => schedulePopupClear(pp, 30)); return; }
+    let limit = 0;
+    for (const sel of ['#topbar .iconbtn', '#topbar .pillbtn', '#filters', '#tripbar', '#trip-pick', '#legend-intro', '#toast']) {
+      document.querySelectorAll(sel).forEach((c) => { if (c.hidden) return; const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).display !== 'none') limit = Math.max(limit, r.bottom); });
+    }
+    limit += 8;
+    const r = el.getBoundingClientRect();
+    if (r.top < limit && popupClearTries < 4) {
+      popupClearTries++;
+      map.panBy([0, r.top - limit], { duration: 300 });
+      map.once('moveend', () => schedulePopupClear(pp, 30));
+    }
+  }
+  // popup size can change after it opens (fonts, images, language): re-check
+  function watchPopupSize(pp) {
+    const el = pp.getElement && pp.getElement();
+    if (!el || !window.ResizeObserver) return;
+    const ro = new ResizeObserver(() => { popupClearTries = 0; schedulePopupClear(pp, 30); });
+    ro.observe(el);
+    pp.on('close', () => ro.disconnect());
   }
 
   // ---------- sheet (nearby list) collapse / expand ----------
@@ -486,7 +512,7 @@
     s.classList.toggle('collapsed', !expanded);
     document.body.classList.toggle('sheet-open', expanded && !isWide());
     $('#sheet-toggle').setAttribute('aria-expanded', String(expanded));
-    $('#sheet-toggle').textContent = expanded ? 'Hide ⌄' : 'List ⌃';
+    $('#sheet-toggle').textContent = expanded ? t('hideDown') : t('listUp');
     $('#sheet-handle').setAttribute('aria-expanded', String(expanded));
     const pm = $('#peek-main'); if (pm) pm.setAttribute('aria-expanded', String(expanded));
     layoutChrome();
@@ -511,7 +537,7 @@
     computeNearest();
     renderNearby();
     scheduleRoad();
-    $('#count-label').textContent = trip.dest ? visible().length + ' chargers along trip to ' + trip.dest.name : visible().length + ' of ' + state.chargers.length + ' chargers shown';
+    $('#count-label').textContent = trip.dest ? t('countTrip', { n: visible().length, name: destName(trip.dest) }) : t('countShown', { n: visible().length, total: state.chargers.length });
     if (trip.dest) { trip._n = visible().length; renderTripBar(); } else renderTripBar();
     renderOpChips();
     renderPeek();
@@ -536,22 +562,22 @@
       src.setData(c ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] }, properties: { id: c.id } }] } : empty);
     }
   }
-  const fmtMin = (sec) => { if (sec == null) return ''; const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  const fmtMin = (sec) => { if (sec == null) return ''; const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? m + ' ' + t('min') : Math.floor(m / 60) + ' ' + t('h') + ' ' + (m % 60) + ' ' + t('min'); };
   function renderTripList() {
     const cor = tripCorridor() || [];
     const card = $('#nearest-card');
     // NEAREST card keeps showing the nearest charger to you (if located); otherwise a trip summary
     if (!(state.me && state.nearest)) {
       delete card.dataset.id;
-      card.innerHTML = '<span class="tag trip">TRIP</span><div class="nm">' + esc((trip.route ? trip.route.from : '') + ' → ' + trip.dest.name) + '</div>' +
-        '<div class="muted small">' + cor.length + ' chargers within ' + trip.buffer + ' km of the route</div>';
+      card.innerHTML = '<span class="tag trip">' + esc(t('tripTag')) + '</span><div class="nm">' + esc(trip.route ? fromName(trip.route) + ' → ' + destName(trip.dest) : destName(trip.dest)) + '</div>' +
+        '<div class="muted small">' + esc(t('chargersWithinRoute', { n: cor.length, km: trip.buffer })) + '</div>';
     }
-    $('#nearby-head').textContent = cor.length ? 'Chargers along the route, in travel order · km from start · distance off route'
-      : (trip.loading ? 'Getting route…' : 'No visible chargers within ' + trip.buffer + ' km of this route. Try a wider buffer.');
+    $('#nearby-head').textContent = cor.length ? t('tripListHead')
+      : (trip.loading ? t('gettingRoute') : t('noChargersRoute', { km: trip.buffer }));
     $('#nearby-list').innerHTML = cor.map(({ c, along, off }) =>
       '<li data-id="' + esc(c.id) + '"><span class="dot" style="background:' + COLORS[kind(c)] + '"></span><div class="txt"><div class="nm">' + esc(c.name) + '</div>' +
       '<div class="sub">' + esc([c.operator, specLine(c), c.city].filter(Boolean).join(' · ')) + '</div></div><span class="km">' +
-      Math.round(along) + ' km<small>' + (off < 1 ? off.toFixed(1) : Math.round(off)) + ' off</small></span></li>').join('');
+      Math.round(along) + ' ' + esc(t('km')) + '<small>' + (off < 1 ? off.toFixed(1) : Math.round(off)) + ' ' + esc(t('off')) + '</small></span></li>').join('');
   }
 
   function renderNearby() {
@@ -569,20 +595,20 @@
       const dir = bearing(state.me.lat, state.me.lon, c.lat, c.lon);
       card.dataset.id = c.id;
       const dist = state.nearest.road
-        ? '<span class="dist">' + fmtKm(state.nearest.road.km) + ' by road · ' + fmtMin(state.nearest.road.sec) + '</span>'
+        ? '<span class="dist">' + esc(t('byRoadMin', { d: fmtKm(state.nearest.road.km), t: fmtMin(state.nearest.road.sec) })) + '</span>'
         : '<span class="dist">~' + fmtKm(state.nearest.d) + ' ' + dir + '</span>';
       const sub = state.nearest.road
-        ? '(' + fmtKm(state.nearest.straight) + ' straight) · ' + [c.operator, specLine(c)].filter(Boolean).join(' · ')
-        : [c.operator, specLine(c)].filter(Boolean).join(' · ') + (state.me ? ' · straight-line' + (navigator.onLine ? '' : ' (offline)') : '');
-      card.innerHTML = dist + '<span class="tag">NEAREST</span>' +
+        ? t('straight', { d: fmtKm(state.nearest.straight) }) + ' · ' + [c.operator, specLine(c)].filter(Boolean).join(' · ')
+        : [c.operator, specLine(c)].filter(Boolean).join(' · ') + (state.me ? ' · ' + t('straightLine') + (navigator.onLine ? '' : ' ' + t('offlineParen')) : '');
+      card.innerHTML = dist + '<span class="tag">' + esc(t('nearestTag')) + '</span>' +
         '<div class="nm">' + esc(c.name) + '</div><div class="muted small">' + esc(sub) + '</div>' + actionsHTML(c);
     } else {
       delete card.dataset.id;
-      card.innerHTML = visible().length ? '<p class="muted" style="margin:0">Tap ◎ to find the nearest charger to you.</p>' : '<p class="muted" style="margin:0">All chargers are hidden. Open ⚙ to show some.</p>';
+      card.innerHTML = visible().length ? '<p class="muted" style="margin:0">' + esc(t('tapFind')) + '</p>' : '<p class="muted" style="margin:0">' + esc(t('allHiddenManage')) + '</p>';
     }
-    $('#nearby-head').textContent = !list.length ? '' : !state.me ? 'Chargers near the map centre'
-      : rd ? 'Nearby chargers · road distance for the closest ' + Object.keys(rd.byId).length + ', ~ = straight-line'
-      : 'Nearby chargers · ~ straight-line distance from you' + (navigator.onLine ? (roadState.status === 'loading' ? ' · getting road distances…' : ' · road distances unavailable') : ' (offline)');
+    $('#nearby-head').textContent = !list.length ? '' : !state.me ? t('chargersNearCentre')
+      : rd ? t('nearbyRoad', { n: Object.keys(rd.byId).length })
+      : t('nearbyStraight') + (navigator.onLine ? (roadState.status === 'loading' ? t('gettingRoad') : t('roadUnavailable')) : t('offlineSuffix'));
     $('#nearby-list').innerHTML = list.map(({ c, d, r }) =>
       '<li data-id="' + esc(c.id) + '"><span class="dot" style="background:' + COLORS[kind(c)] + '"></span><div class="txt"><div class="nm">' + esc(c.name) + '</div>' +
       '<div class="sub">' + esc([c.operator, specLine(c), c.city].filter(Boolean).join(' · ')) + '</div></div><span class="km">' +
@@ -684,12 +710,12 @@
   }
   function locate() {
     if (state.me && !firstFix) { setSheet(false); fitMeAndNearest(900); return; }
-    if (watchId != null) { toast('Getting your location…'); return; }
-    if (!('geolocation' in navigator)) { toast('Location is not available on this device'); return; }
+    if (watchId != null) { toast(t('gettingLocation')); return; }
+    if (!('geolocation' in navigator)) { toast(t('noLocation')); return; }
     $('#btn-locate').classList.add('active');
     navigator.geolocation.getCurrentPosition(onPos, (e) => {
       $('#btn-locate').classList.remove('active');
-      toast(e.code === 1 ? 'Location permission denied. Allow it in Settings → Safari → Location.' : 'Could not get your location');
+      toast(e.code === 1 ? t('locationDenied') : t('locationFailed'));
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
     if (watchId == null) watchId = navigator.geolocation.watchPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
   }
@@ -706,13 +732,13 @@
   function renderManage() {
     if ($('#manage').hidden) return;
     const f = filtered();
-    $('#manage-count').textContent = visible().length + ' shown · ' + (state.chargers.length - visible().length) + ' hidden' + (f.length !== state.chargers.length ? ' · ' + f.length + ' match' : '');
+    $('#manage-count').textContent = t('manageCount', { shown: visible().length, hidden: state.chargers.length - visible().length }) + (f.length !== state.chargers.length ? t('match', { n: f.length }) : '');
     $('#manage-list').innerHTML = f.map((c) => {
       const off = state.hidden.has(c.id);
       const opOff = opHidden(c);
       return '<li class="' + (off || opOff ? 'off' : '') + '"><label><input type="checkbox" data-id="' + esc(c.id) + '"' + (off || opOff ? '' : ' checked') + (opOff ? ' disabled' : '') + '>' +
         '<span class="mdot" style="background:' + COLORS[kind(c)] + '"></span><span><div class="nm">' + esc(c.name) + '</div>' +
-        '<div class="sub">' + esc([c.operator, specLine(c), c.city || (c.address || '').split(',').slice(-2).join(',')].filter(Boolean).join(' · ') + (opOff ? ' · hidden by operator toggle' : '')) + '</div></span></label></li>';
+        '<div class="sub">' + esc([c.operator, specLine(c), c.city || (c.address || '').split(',').slice(-2).join(',')].filter(Boolean).join(' · ') + (opOff ? t('hiddenByOp') : '')) + '</div></span></label></li>';
     }).join('');
   }
 
@@ -728,14 +754,14 @@
     state.mapCached = cachedSize > 0;
     const outdated = state.mapCached && state.mapInfo && cachedSize !== state.mapInfo.bytes;
     if (state.mapCached) {
-      s.innerHTML = '✅ Road map saved on this device (' + (cachedSize / 1048576).toFixed(0) + ' MB). Works with no network.' + (outdated ? '<br>A newer map (' + mb + ') is available.' : '');
-      btn.textContent = '✓ Offline ready'; btn.classList.add('ready');
-      $('#btn-download').textContent = outdated ? 'Update map (' + mb + ')' : 'Re-download';
+      s.innerHTML = esc(t('mapSaved', { mb: (cachedSize / 1048576).toFixed(0) })) + (outdated ? t('newerMap', { mb: mb.replace(' MB', '') }) : '');
+      btn.textContent = t('offlineReady'); btn.classList.add('ready');
+      $('#btn-download').textContent = outdated ? t('updateMap', { mb: mb.replace(' MB', '') }) : t('redownload');
       $('#btn-delete').hidden = false;
     } else {
-      s.textContent = 'The road map is not saved yet. Download it once on Wi-Fi to use the map with no network.';
-      btn.textContent = '⬇ Offline map'; btn.classList.remove('ready');
-      $('#btn-download').textContent = 'Download map' + (mb ? ' (' + mb + ')' : '');
+      s.textContent = t('mapNotSaved');
+      btn.textContent = t('offlineMapBtn'); btn.classList.remove('ready');
+      $('#btn-download').textContent = mb ? t('downloadMapMb', { mb: mb.replace(' MB', '') }) : t('downloadMap');
       $('#btn-delete').hidden = true;
     }
   }
@@ -759,10 +785,10 @@
       await cache.put(MAP_URL, new Response(blob, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(blob.size) } }));
       protocol.add(new pmtiles.PMTiles(new BlobSource(blob, MAP_URL)));
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      $('#progress-text').textContent = 'Saved ' + (blob.size / 1048576).toFixed(1) + ' MB';
-      toast('Map saved for offline use');
+      $('#progress-text').textContent = t('savedMb', { mb: (blob.size / 1048576).toFixed(1) });
+      toast(t('mapSavedToast'));
     } catch (e) {
-      $('#progress-text').textContent = 'Download failed: ' + e.message + '. Try again on a better connection.';
+      $('#progress-text').textContent = t('downloadFailed', { err: e.message });
     } finally {
       btn.disabled = false; offlineStatus();
     }
@@ -771,7 +797,7 @@
     await caches.delete(MAP_CACHE);
     protocol.add(new pmtiles.PMTiles(MAP_URL));
     $('#progress').hidden = true; $('#progress-text').textContent = '';
-    offlineStatus(); toast('Offline map deleted');
+    offlineStatus(); toast(t('mapDeleted'));
   }
 
 
@@ -806,7 +832,7 @@
   function clearPickMarkers() { pick.markers.forEach((m) => m.remove()); pick.markers = []; }
   async function enterPickMode() {
     const data = await loadTripRoutes();
-    if (!data) { toast('Trip routes not available'); return; }
+    if (!data) { toast(t('routesUnavailable')); return; }
     setFilters(false);
     if (popup) { popup.remove(); popup = null; }
     pick.on = true;
@@ -822,9 +848,9 @@
       el.type = 'button';
       el.className = 'dest-pin' + (d.key === 'mau' ? ' home' : '') + (trip.dest && trip.dest.key === d.key ? ' current' : '');
       el.dataset.key = d.key;
-      el.setAttribute('aria-label', 'Trip to ' + d.name);
+      el.setAttribute('aria-label', t('tripTo', { name: d.key === 'mau' ? t('mauHome') : placeName(d.key, d.name) }));
       // label first (above the dot) so neighbouring pins to the south stay tappable
-      el.innerHTML = '<span class="pin-label">' + esc(d.key === 'mau' ? 'Mau (home)' : d.name) + '</span><span class="pin-dot"><span>' + (d.key === 'mau' ? '⌂' : '') + '</span></span>';
+      el.innerHTML = '<span class="pin-label">' + esc(d.key === 'mau' ? t('mauHome') : placeName(d.key, d.name)) + '</span><span class="pin-dot"><span>' + (d.key === 'mau' ? '⌂' : '') + '</span></span>';
       el.addEventListener('click', (e) => { e.stopPropagation(); chooseDestination({ key: d.key, name: d.name }); });
       pick.markers.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(d.dest).addTo(map));
       bounds.extend(d.dest);
@@ -893,10 +919,10 @@
     const chips = [];
     for (const r of loadRecent()) {
       if (r.key === 'mau' && farFromMau()) continue; // the Mau chip below covers it
-      chips.push('<button class="recent-chip" data-recent="' + esc(r.key) + '">' + esc(r.key === 'mau' ? 'Mau (home)' : (names[r.key] || r.name)) + '</button>');
+      chips.push('<button class="recent-chip" data-recent="' + esc(r.key) + '">' + esc(r.key === 'mau' ? t('mauHome') : (r.key.startsWith('charger:') ? r.name : placeName(r.key, names[r.key] || r.name))) + '</button>');
     }
-    if (farFromMau() && !chips.some((c) => c.includes('data-recent="mau"'))) chips.push('<button class="recent-chip home" data-recent="mau">⌂ Mau</button>');
-    row.innerHTML = chips.length ? '<span class="muted small recent-lbl">Recent</span>' + chips.join('') : '';
+    if (farFromMau() && !chips.some((c) => c.includes('data-recent="mau"'))) chips.push('<button class="recent-chip home" data-recent="mau">⌂ ' + esc(placeName('mau', 'Mau')) + '</button>');
+    row.innerHTML = chips.length ? '<span class="muted small recent-lbl">' + esc(t('recent')) + '</span>' + chips.join('') : '';
     row.hidden = !chips.length;
     row.querySelectorAll('[data-recent]').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.recent;
@@ -918,17 +944,18 @@
     trip.loading = true; renderTripBar();
     const start = state.me ? [state.me.lon, state.me.lat] : MAU;
     const from = state.me ? 'Your location' : 'Mau';
+    const fromKey = state.me ? 'me' : 'mau';
     let route = null;
     const online = navigator.onLine;
-    if (hav(start[1], start[0], dest.dest[1], dest.dest[0]) <= 0.1) route = { coords: [], km: 0, min: 0, from, arrived: true, note: 'You are already there' };
+    if (hav(start[1], start[0], dest.dest[1], dest.dest[0]) <= 0.1) route = { coords: [], km: 0, min: 0, from, fromKey, arrived: true, noteInfo: { k: 'alreadyThere' } };
     if (!route && online) {
       const r = await osrmRoute(start, dest.dest);
       if (seq !== trip.seq) return;
-      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from, bundled: false };
+      if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from, fromKey, bundled: false };
     }
     if (!route) {
       const why = online ? 'routing unavailable' : 'offline';
-      route = { coords: [start, dest.dest], km: hav(start[1], start[0], dest.dest[1], dest.dest[0]), min: 0, from, straight: true, note: 'straight line (' + why + '), not a road route' };
+      route = { coords: [start, dest.dest], km: hav(start[1], start[0], dest.dest[1], dest.dest[0]), min: 0, from, fromKey, straight: true, noteInfo: { k: 'straight', online } };
     }
     trip.route = route; trip.loading = false;
     rememberTrip({ key: dest.key, name: dest.name, dest: dest.dest });
@@ -955,9 +982,74 @@
     const last = loadRecent()[0];
     const show = !!last && !trip.dest && !pick.on && resumeDismissed !== last.key + '|' + last.name;
     bar.hidden = !show;
-    if (show) $('#resume-go').textContent = 'Resume trip to ' + (last.key === 'mau' ? 'Mau (home)' : last.name);
+    if (show) $('#resume-go').textContent = t('resumeTripTo', { name: last.key === 'mau' ? t('mauHome') : last.key.startsWith('charger:') ? last.name : placeName(last.key, last.name) });
     document.body.classList.toggle('has-resume', show);
     layoutChrome();
+  }
+
+  // ---------- language switching ----------
+  const fromName = (r) => r.fromKey === 'me' || r.from === 'Your location' ? t('yourLocation') : placeName(r.fromKey, r.from);
+  const destName = (d) => d ? (d.charger || String(d.key).startsWith('charger:') ? d.name : placeName(d.key, d.name)) : '';
+  function tripSummary(r) {
+    return fromName(r) + ' → ' + destName(trip.dest) + ' · ' + Math.round(r.km) + ' ' + t('km') + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + (r.via ? ' · ' + t('via', { v: I18N.placeText(r.via) }) : '');
+  }
+  function noteText(r) {
+    const n = r.noteInfo; if (!n) return r.note || '';
+    const why = t(n.online ? 'whyOnline' : 'whyOffline');
+    if (n.k === 'alreadyMau') return t('alreadyMau');
+    if (n.k === 'alreadyThere') return t('alreadyThere');
+    if (n.k === 'savedReturn') return t('noteSavedReturn', { name: placeName(n.key, n.name), why }) + (n.far ? t('noteStartsIn', { name: placeName(n.key, n.name), km: n.far }) : '');
+    if (n.k === 'straightMau') return t('noteStraightMau', { why });
+    if (n.k === 'savedMau') return t('noteSavedMau', { why }) + (n.away ? t('noteStartsMau') : '');
+    if (n.k === 'straight') return t('noteStraight', { why });
+    return '';
+  }
+  function applyStaticLang() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+    document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.setAttribute('title', t(el.dataset.i18nTitle)); });
+    document.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.setAttribute('placeholder', t(el.dataset.i18nPh)); });
+  }
+  function renderLangSetting() {
+    document.querySelectorAll('#lang-setting [data-lang]').forEach((b) => { const on = b.dataset.lang === I18N.lang; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
+  }
+  function setLang(l) {
+    if (l === I18N.lang) return;
+    I18N.set(l, true);
+    applyStaticLang();
+    renderLangSetting();
+    setSheet(!isCollapsed());
+    setFullscreenLabels();
+    setFold(document.body.classList.contains('panel-folded'), false);
+    renderHighwayChip();
+    if (!state.chargers.length) return;
+    refreshMapData();
+    renderManage();
+    offlineStatus();
+    renderResume();
+    if (state.versionLoaded) showVersion();
+    const li = $('#legend-intro'); if (li && !li.hidden) li.innerHTML = $('#legend').innerHTML;
+    if (pick.on) { loadTripRoutes().then((d) => { if (d && pick.on) { renderRecentRow(d); relabelPins(d); } }); }
+    if (map.getLayer('nearest-label')) map.setLayoutProperty('nearest-label', 'text-field', t('mapNearest'));
+    if (popup) { popup.remove(); popup = null; } // reopened in the new language on the next tap
+    layoutTopChrome();
+  }
+  function setFullscreenLabels() {
+    const on = document.body.classList.contains('fs');
+    const b = $('#btn-full');
+    b.setAttribute('aria-label', t(on ? 'exitFullScreen' : 'fullScreen'));
+    b.title = t(on ? 'exitFullScreen' : 'fullScreen');
+  }
+  function relabelPins(data) {
+    const byKey = {};
+    data.destinations.forEach((d) => (byKey[d.key] = d));
+    pick.markers.forEach((m) => {
+      const el = m.getElement(), d = byKey[el.dataset.key]; if (!d) return;
+      el.setAttribute('aria-label', t('tripTo', { name: d.key === 'mau' ? t('mauHome') : placeName(d.key, d.name) }));
+      const lab = el.querySelector('.pin-label'); if (lab) lab.textContent = d.key === 'mau' ? t('mauHome') : placeName(d.key, d.name);
+    });
+    setTimeout(() => spreadPickMarkers(), 50);
   }
 
   // ---------- max-map UI: peek bar, Filters menu, full-screen map, legend intro, desktop panel fold ----------
@@ -967,17 +1059,16 @@
     let html = '', a = '';
     if (trip.dest) {
       const r = trip.route;
-      const sum = trip.loading ? 'Getting route…' : !r ? 'Route unavailable' : r.arrived ? "You're already in Mau" :
-        r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + (r.via ? ' · via ' + r.via : '');
-      html = '<span class="pk trip">Trip:</span><b>' + esc(sum) + '</b> · ' + (trip._n || 0) + ' chargers';
+      const sum = trip.loading ? t('gettingRoute') : !r ? t('routeUnavailable') : r.arrived ? (r.noteInfo ? noteText(r) : t('alreadyMau')) : tripSummary(r);
+      html = '<span class="pk trip">' + esc(t('peekTrip')) + '</span><b>' + esc(sum) + '</b> · ' + esc(t('chargersN', { n: trip._n || 0 }));
     } else if (state.nearest) {
       const c = state.byId[state.nearest.id];
       const d = state.nearest.road ? fmtKm(state.nearest.road.km) + (state.nearest.road.sec != null ? ' · ' + fmtMin(state.nearest.road.sec) : '')
         : '~' + fmtKm(state.nearest.d);
-      html = '<span class="pk">Nearest:</span><b>' + esc(c.name) + '</b> · ' + esc(d);
-      a = '<div class="acts" data-id="' + esc(c.id) + '"><a class="act dir" href="' + esc(directionsUrl(c)) + '" target="_blank" rel="noopener" data-act="directions">Directions</a></div>';
+      html = '<span class="pk">' + esc(t('peekNearest')) + '</span><b>' + esc(c.name) + '</b> · ' + esc(d);
+      a = '<div class="acts" data-id="' + esc(c.id) + '"><a class="act dir" href="' + esc(directionsUrl(c)) + '" target="_blank" rel="noopener" data-act="directions">' + esc(t('directions')) + '</a></div>';
     } else {
-      html = visible().length ? 'Tap ◎ to find the nearest charger' : 'All chargers are hidden';
+      html = visible().length ? esc(t('peekTap')) : esc(t('peekAllHidden'));
     }
     txt.innerHTML = html;
     if (acts.dataset.html !== a) { acts.innerHTML = a; acts.dataset.html = a; }
@@ -993,7 +1084,7 @@
     const n = state.hiddenOps.size; // Highways moved to settings: not a filter
     b.hidden = n === 0;
     b.textContent = String(n);
-    $('#btn-filters').setAttribute('aria-label', 'Filters' + (n ? ', ' + n + ' active' : ''));
+    $('#btn-filters').setAttribute('aria-label', n ? t('filtersN', { n }) : t('filters'));
   }
 
   // full-screen map (not remembered across reloads)
@@ -1001,8 +1092,8 @@
     document.body.classList.toggle('fs', on);
     const b = $('#btn-full');
     b.setAttribute('aria-pressed', String(on));
-    b.setAttribute('aria-label', on ? 'Exit full-screen map' : 'Full-screen map');
-    b.title = on ? 'Exit full-screen map' : 'Full-screen map';
+    b.setAttribute('aria-label', t(on ? 'exitFullScreen' : 'fullScreen'));
+    b.title = t(on ? 'exitFullScreen' : 'fullScreen');
     b.textContent = on ? '✕' : '⛶';
     if (on) setFilters(false);
     const real = !IS_IOS && document.fullscreenEnabled && document.documentElement.requestFullscreen;
@@ -1035,7 +1126,7 @@
     const b = $('#panel-fold');
     b.textContent = folded ? '▶' : '◀';
     b.setAttribute('aria-expanded', String(!folded));
-    b.setAttribute('aria-label', folded ? 'Unfold the side panel' : 'Fold the side panel');
+    b.setAttribute('aria-label', t(folded ? 'unfoldPanel' : 'foldPanel'));
     if (save) { try { localStorage.setItem(FOLD_KEY, folded ? '1' : '0'); } catch (e) {} }
     layoutChrome();
   }
@@ -1043,6 +1134,9 @@
   // ---------- UI wiring ----------
   function wire() {
     $('#btn-locate').addEventListener('click', locate);
+    document.querySelectorAll('#lang-setting [data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+    applyStaticLang();
+    renderLangSetting();
     document.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => toggleOp(b.dataset.op)));
     $('#chip-highways').addEventListener('click', toggleHighways);
     $('#chip-trip').addEventListener('click', openTripPicker);
@@ -1147,8 +1241,9 @@
     let v = null;
     try { v = await fetch('version.json', { cache: 'no-cache' }).then((r) => r.json()); } catch (e) {}
     const n = state.chargers.length;
-    el.textContent = 'App version ' + (v ? v.version + (v.built ? ' · built ' + v.built : '') : 'unknown') + ' · ' + n + ' chargers in list';
-    if (sessionStorage.getItem('pev-sw-updated')) { sessionStorage.removeItem('pev-sw-updated'); toast('Updated to the latest version'); }
+    state.version = v; state.versionLoaded = true;
+    el.textContent = t('appVersion', { v: v ? v.version + (v.built ? ' · ' + t('built', { d: v.built }) : '') : t('unknown'), n });
+    if (sessionStorage.getItem('pev-sw-updated')) { sessionStorage.removeItem('pev-sw-updated'); toast(t('updated')); }
   }
 
   async function main() {
@@ -1166,6 +1261,7 @@
     state.hidden = loadHidden();
     state.hiddenOps = loadOps();
     state.highwaysOn = loadHighways();
+    renderHighwayChip();
     addLayers();
     addHighlightRoads();
     trip.buffer = loadBuffer();
@@ -1184,5 +1280,5 @@
     state.ready = true;
     document.body.dataset.ready = '1';
   }
-  main().catch((e) => { console.error(e); toast('Failed to start: ' + e.message, 8000); });
+  main().catch((e) => { console.error(e); toast(t('failedStart', { err: e.message }), 8000); });
 })();

@@ -1387,3 +1387,104 @@ test('corridor width is set in settings, default 1 km, remembered', async ({ pag
   await ready(page);
   expect(await page.evaluate(() => window.__pev.trip.buffer)).toBe(5);
 });
+
+// ---------- language: English / हिंदी ----------
+const noOverflow = (page) => page.evaluate(() => [...document.querySelectorAll('button, .act, .pillbtn, .tag, .pin-label, .recent-chip, .pick-head b, h2')]
+  .filter((e) => e.offsetParent && getComputedStyle(e).overflowX !== 'hidden' && e.scrollWidth > e.clientWidth + 1)
+  .map((e) => (e.id || e.className) + ': ' + e.textContent.trim().slice(0, 40)));
+
+test('language: every English key has a Hindi text (and no extra keys)', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  const r = await page.evaluate(() => {
+    const d = window.PEV_I18N.dict;
+    const en = Object.keys(d.en), hi = Object.keys(d.hi);
+    return { missing: en.filter((k) => !(k in d.hi) || !String(d.hi[k]).trim()), extra: hi.filter((k) => !(k in d.en)), n: en.length,
+      same: en.filter((k) => d.en[k] === d.hi[k]),
+      htmlKeys: [...document.querySelectorAll('[data-i18n],[data-i18n-html],[data-i18n-aria],[data-i18n-title],[data-i18n-ph]')].flatMap((e) => [e.dataset.i18n, e.dataset.i18nHtml, e.dataset.i18nAria, e.dataset.i18nTitle, e.dataset.i18nPh]).filter(Boolean).filter((k) => !(k in d.en)) };
+  });
+  console.log('i18n keys', r.n, 'same in both', JSON.stringify(r.same));
+  expect(r.missing).toEqual([]);
+  expect(r.extra).toEqual([]);
+  expect(r.htmlKeys).toEqual([]);
+  expect(r.n).toBeGreaterThan(100);
+});
+
+test('language: settings toggle switches to Hindi live, persists, sets html lang; default English', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
+  await expect(page.locator('#btn-filters')).toContainText('Filters');
+  await openSettings(page);
+  await expect(page.locator('#lang-setting [data-lang="en"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('#lang-setting [data-lang="hi"]');
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('hi');
+  expect(await page.evaluate(() => localStorage.getItem('pev-lang-v1'))).toBe('hi');
+  await expect(page.locator('#manage h2')).toHaveText('सेटिंग्स · चार्जर');
+  await expect(page.locator('#chip-highways')).toContainText('हाईवे');
+  await expect(page.locator('#corridor-setting')).toContainText('किमी');
+  await page.waitForTimeout(400);
+  expect(await noOverflow(page)).toEqual([]);
+  await page.screenshot({ path: SHOTS + '/35-phone-settings-language-hindi.png' });
+  await page.click('#manage-close');
+  await expect(page.locator('#btn-filters')).toContainText('फ़िल्टर');
+  await expect(page.locator('#peek-text')).toContainText('नज़दीकी चार्जर ढूँढने');
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await expect(page.locator('#peek-text .pk')).toHaveText('नज़दीकी:');
+  await expect(page.locator('#peek-acts .act.dir')).toHaveText('डायरेक्शन');
+  await page.waitForTimeout(1500);
+  expect(await noOverflow(page)).toEqual([]);
+  await page.screenshot({ path: SHOTS + '/36-phone-main-hindi.png' });
+  // persists across reload
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('hi');
+  await expect(page.locator('#btn-filters')).toContainText('फ़िल्टर');
+  // trip picker in Hindi with Hindi town names
+  await page.click('#chip-trip');
+  await expect(page.locator('#trip-pick')).toBeVisible();
+  await expect(page.locator('.pick-head b')).toHaveText('कहाँ जाना है?');
+  await expect(page.locator('.dest-pin[data-key="varanasi"] .pin-label')).toHaveText('वाराणसी');
+  await expect(page.locator('.dest-pin[data-key="mau"] .pin-label')).toHaveText('मऊ (घर)');
+  await page.waitForTimeout(1500);
+  expect(await noOverflow(page)).toEqual([]);
+  await page.screenshot({ path: SHOTS + '/37-phone-trip-picker-hindi.png' });
+  await page.locator('.dest-pin[data-key="ayodhya"]').click();
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await expect(page.locator('#trip-info')).toContainText('अयोध्या');
+  await expect(page.locator('#trip-info')).toContainText('किमी');
+  // charger popup in Hindi
+  await page.click('#tripbar-clear');
+  await expect(page.locator('#resume-go')).toContainText('की ट्रिप फिर से');
+  if (await page.evaluate(() => document.querySelector('#sheet').classList.contains('collapsed'))) await page.click('#peek-main');
+  await page.locator('#nearby-list li').nth(1).click();
+  await page.waitForSelector('.maplibregl-popup .trip-here');
+  await expect(page.locator('.maplibregl-popup .trip-here')).toContainText('यहाँ ट्रिप');
+  await expect(page.locator('.maplibregl-popup .act.dir')).toHaveText('डायरेक्शन');
+  await page.waitForFunction(() => !window.__pev.map.isMoving()); // fly-to finished, popup settled below the top row
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#toast')).toBeHidden();
+  const pt = await page.locator('.maplibregl-popup').boundingBox(), fb = await page.locator('#btn-filters').boundingBox();
+  expect(pt.y).toBeGreaterThanOrEqual(fb.y + fb.height);
+  expect(await noOverflow(page)).toEqual([]);
+  await page.screenshot({ path: SHOTS + '/38-phone-popup-hindi.png' });
+  // back to English, live
+  await openSettings(page);
+  await page.click('#lang-setting [data-lang="en"]');
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
+  await page.click('#manage-close');
+  await expect(page.locator('#btn-filters')).toContainText('Filters');
+  await expect(page.locator('#resume-go')).toContainText('Resume trip to Ayodhya');
+});
+
+test.describe('Hindi browser', () => {
+  test.use({ locale: 'hi-IN' });
+  test('language: defaults to Hindi when the browser language is Hindi', async ({ page }) => {
+    await page.goto('./');
+    await ready(page);
+    expect(await page.evaluate(() => navigator.language)).toMatch(/^hi/);
+    expect(await page.evaluate(() => document.documentElement.lang)).toBe('hi');
+    await expect(page.locator('#btn-filters')).toContainText('फ़िल्टर');
+  });
+});

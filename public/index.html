@@ -17,112 +17,116 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="map" aria-label="Map"></div>
+<div id="map" aria-label="Map" data-i18n-aria="map"></div>
 
 <header id="topbar">
-  <button id="btn-manage" class="iconbtn appbtn" title="Settings, legend and about" aria-label="Settings, legend and about"><img src="icons/icon-192.png" alt=""></button>
+  <button id="btn-manage" class="iconbtn appbtn" title="Settings, legend and about" aria-label="Settings, legend and about" data-i18n-title="settingsTitleAttr" data-i18n-aria="settingsTitleAttr"><img src="icons/icon-192.png" alt=""></button>
   <div class="top-right">
-    <button id="btn-filters" class="pillbtn" aria-expanded="false" aria-controls="filters" title="Filters">Filters<span id="filters-badge" class="badge-n" hidden></span></button>
-    <button id="chip-trip" class="iconbtn tripbtn" aria-pressed="false" title="Trip: chargers along a route" aria-label="Trip"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.4 15.4 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
-    <button id="btn-full" class="iconbtn" title="Full-screen map" aria-label="Full-screen map" aria-pressed="false">⛶</button>
+    <button id="btn-filters" class="pillbtn" aria-expanded="false" aria-controls="filters" title="Filters" data-i18n-title="filters"><span data-i18n="filters">Filters</span><span id="filters-badge" class="badge-n" hidden></span></button>
+    <button id="chip-trip" class="iconbtn tripbtn" aria-pressed="false" title="Trip: chargers along a route" aria-label="Trip" data-i18n-title="tripTitle" data-i18n-aria="trip"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.4 15.4 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button id="btn-full" class="iconbtn" title="Full-screen map" aria-label="Full-screen map" aria-pressed="false" data-i18n-title="fullScreen" data-i18n-aria="fullScreen">⛶</button>
   </div>
 </header>
 
-<div id="filters" hidden role="dialog" aria-label="Filters">
-  <div class="filters-head"><b>Filters</b><button id="filters-close" class="icon" aria-label="Close filters">✕</button></div>
+<div id="filters" hidden role="dialog" aria-label="Filters" data-i18n-aria="filters">
+  <div class="filters-head"><b data-i18n="filters">Filters</b><button id="filters-close" class="icon" aria-label="Close filters" data-i18n-aria="closeFilters">✕</button></div>
   <div id="opbar" aria-label="Show or hide operators">
     <button class="opchip" data-op="jio" aria-pressed="true">Jio-bp</button>
     <button class="opchip" data-op="tata" aria-pressed="true">Tata Power</button>
   </div>
 </div>
 
-<div id="tripbar" hidden aria-label="Trip">
+<div id="tripbar" hidden aria-label="Trip" data-i18n-aria="trip">
   <button id="tripbar-change" class="trip-info-btn"><span id="trip-info"></span></button>
-  <button id="tripbar-clear" class="icon" aria-label="Clear trip">✕</button>
+  <button id="tripbar-clear" class="icon" aria-label="Clear trip" data-i18n-aria="clearTrip">✕</button>
 </div>
 
-<div id="trip-pick" hidden aria-label="Pick a trip destination">
-  <div class="pick-head"><b>Pick a destination</b><span class="muted small">tap a pin</span><button id="trip-pick-close" class="icon" aria-label="Exit destination picker">✕</button></div>
-  <div id="trip-recent" class="recent" aria-label="Recent trips"></div>
+<div id="trip-pick" hidden aria-label="Pick a trip destination" data-i18n-aria="pickDestLabel">
+  <div class="pick-head"><b data-i18n="pickDest">Pick a destination</b><span class="muted small" data-i18n="tapPin">tap a pin</span><button id="trip-pick-close" class="icon" aria-label="Exit destination picker" data-i18n-aria="exitPicker">✕</button></div>
+  <div id="trip-recent" class="recent" aria-label="Recent trips" data-i18n-aria="recentTrips"></div>
 </div>
 
-<div id="resume-bar" hidden aria-label="Resume trip">
+<div id="resume-bar" hidden aria-label="Resume trip" data-i18n-aria="resumeTrip">
   <button id="resume-go" class="resume-btn"></button>
-  <button id="resume-dismiss" class="icon" aria-label="Dismiss resume trip">✕</button>
+  <button id="resume-dismiss" class="icon" aria-label="Dismiss resume trip" data-i18n-aria="dismissResume">✕</button>
 </div>
 
 <div id="legend-intro" class="legend-box" hidden aria-live="polite"></div>
 
 <div id="fab">
-  <button id="btn-locate" class="fab" title="My location" aria-label="Jump to my location">◎</button>
-  <button id="btn-list" class="fab" title="Nearby list" aria-label="Show nearby chargers list" hidden>≡</button>
+  <button id="btn-locate" class="fab" title="My location" aria-label="Jump to my location" data-i18n-title="myLocation" data-i18n-aria="jumpLocation">◎</button>
+  <button id="btn-list" class="fab" title="Nearby list" aria-label="Show nearby chargers list" data-i18n-title="nearbyList" data-i18n-aria="showNearbyList" hidden>≡</button>
 </div>
 
-<section id="sheet" class="collapsed" aria-label="Nearby chargers">
-  <button id="panel-fold" aria-label="Fold the side panel" aria-expanded="true" title="Fold / unfold the side panel">◀</button>
+<section id="sheet" class="collapsed" aria-label="Nearby chargers" data-i18n-aria="nearbyChargers">
+  <button id="panel-fold" aria-label="Fold the side panel" aria-expanded="true" title="Fold / unfold the side panel" data-i18n-aria="foldPanel" data-i18n-title="foldTitle">◀</button>
   <div class="sheet-top">
-    <button id="sheet-handle" aria-label="Expand or collapse the nearby list" aria-expanded="false"><span></span></button>
-    <button id="sheet-toggle" aria-expanded="false" aria-controls="nearby-list" aria-label="Expand or collapse the nearby list">List ⌃</button>
+    <button id="sheet-handle" aria-label="Expand or collapse the nearby list" data-i18n-aria="expandList" aria-expanded="false"><span></span></button>
+    <button id="sheet-toggle" aria-expanded="false" aria-controls="nearby-list" aria-label="Expand or collapse the nearby list" data-i18n-aria="expandList">List ⌃</button>
   </div>
   <div id="peek">
-    <button id="peek-main" aria-label="Expand the nearby list" aria-expanded="false"><span id="peek-text"></span><span class="peek-up" aria-hidden="true">⌃</span></button>
+    <button id="peek-main" aria-label="Expand the nearby list" data-i18n-aria="expandPeek" aria-expanded="false"><span id="peek-text"></span><span class="peek-up" aria-hidden="true">⌃</span></button>
     <span id="peek-acts"></span>
   </div>
-  <div id="nearest-card"><p class="muted">Tap ◎ to find the nearest charger to you.</p></div>
+  <div id="nearest-card"><p class="muted" data-i18n="tapFind">Tap ◎ to find the nearest charger to you.</p></div>
   <div id="nearby-head" class="muted"></div>
   <ol id="nearby-list"></ol>
 </section>
 <section id="manage" class="panel" hidden aria-label="Settings and manage chargers">
   <div class="panel-head">
-    <h2>Settings · manage chargers</h2>
-    <button id="manage-close" class="icon" aria-label="Close">✕</button>
+    <h2 data-i18n="settingsManage">Settings · manage chargers</h2>
+    <button id="manage-close" class="icon" aria-label="Close" data-i18n-aria="close">✕</button>
   </div>
   <div id="about" class="about">
     <div class="about-title"><img src="icons/icon-192.png" alt=""><b>Purvanchal EV Chargers</b></div>
-    <div id="count-label" class="small">Loading…</div>
-    <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i>Car DC fast charger</span><span><i style="background:#f97316"></i>Nearest</span><span><i style="background:#2563eb"></i>You</span><span id="legend-hw"><i class="ln"></i>Purvanchal Expwy · NH 24 · divided highways</span></div>
+    <div id="count-label" class="small" data-i18n="loading">Loading…</div>
+    <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i><span data-i18n="legendDc">Car DC fast charger</span></span><span><i style="background:#f97316"></i><span data-i18n="legendNearest">Nearest</span></span><span><i style="background:#2563eb"></i><span data-i18n="legendYou">You</span></span><span id="legend-hw"><i class="ln"></i><span data-i18n="legendHw">Purvanchal Expwy · NH 24 · divided highways</span></span></div>
     <div class="row" id="map-options">
       <button id="chip-highways" class="opchip hw" aria-pressed="true" title="Show or hide highlighted highways">Highways</button>
       <button id="btn-offline" class="btn">⬇ Offline map</button>
     </div>
-    <div class="row" id="corridor-setting" aria-label="Trip corridor width">
-      <span class="small">Trip corridor width ±</span><button class="bufbtn" data-buf="1">1</button><button class="bufbtn" data-buf="3">3</button><button class="bufbtn" data-buf="5">5</button><button class="bufbtn" data-buf="10">10</button><span class="small">km</span>
+    <div class="row" id="lang-setting" role="group" aria-label="Language" data-i18n-aria="language">
+      <span class="small" data-i18n="language">Language</span><span class="seg"><button class="langbtn" data-lang="en" lang="en" aria-pressed="true">English</button><button class="langbtn" data-lang="hi" lang="hi" aria-pressed="false">हिंदी</button></span>
+    </div>
+    <div class="row" id="corridor-setting" aria-label="Trip corridor width" data-i18n-aria="corridorAria">
+      <span class="small" data-i18n="corridorLabel">Trip corridor width ±</span><button class="bufbtn" data-buf="1">1</button><button class="bufbtn" data-buf="3">3</button><button class="bufbtn" data-buf="5">5</button><button class="bufbtn" data-buf="10">10</button><span class="small" data-i18n="km">km</span>
     </div>
   </div>
-  <p class="muted small">Untick a charger to hide it from the map and from "nearest". Saved on this device.</p>
+  <p class="muted small" data-i18n="manageHint">Untick a charger to hide it from the map and from "nearest". Saved on this device.</p>
   <div class="row" id="manage-ops">
     <button class="opchip" data-op="jio" aria-pressed="true">Jio-bp</button>
     <button class="opchip" data-op="tata" aria-pressed="true">Tata Power</button>
   </div>
-  <input id="manage-search" type="search" placeholder="Search name, operator, city…" autocomplete="off">
+  <input id="manage-search" type="search" placeholder="Search name, operator, city…" data-i18n-ph="searchPh" autocomplete="off">
   <div class="row">
-    <button id="show-all" class="btn">Show all</button>
-    <button id="hide-all" class="btn">Hide all</button>
-    <button id="reset-default" class="btn ghost">Reset</button>
+    <button id="show-all" class="btn" data-i18n="showAll">Show all</button>
+    <button id="hide-all" class="btn" data-i18n="hideAll">Hide all</button>
+    <button id="reset-default" class="btn ghost" data-i18n="reset">Reset</button>
     <span id="manage-count" class="muted small"></span>
   </div>
   <ul id="manage-list"></ul>
   <p id="app-version" class="muted small"></p>
 </section>
 
-<section id="offline" class="panel" hidden aria-label="Offline map">
+<section id="offline" class="panel" hidden aria-label="Offline map" data-i18n-aria="offlineMap">
   <div class="panel-head">
-    <h2>Offline map</h2>
-    <button id="offline-close" class="icon" aria-label="Close">✕</button>
+    <h2 data-i18n="offlineMap">Offline map</h2>
+    <button id="offline-close" class="icon" aria-label="Close" data-i18n-aria="close">✕</button>
   </div>
-  <p id="offline-status">Checking…</p>
+  <p id="offline-status" data-i18n="checking">Checking…</p>
   <div id="progress" hidden><div id="progress-bar"></div></div>
   <p id="progress-text" class="muted small"></p>
   <div class="row">
-    <button id="btn-download" class="btn primary">Download map</button>
-    <button id="btn-delete" class="btn ghost" hidden>Delete offline map</button>
+    <button id="btn-download" class="btn primary" data-i18n="downloadMap">Download map</button>
+    <button id="btn-delete" class="btn ghost" hidden data-i18n="deleteMap">Delete offline map</button>
   </div>
-  <p class="muted small">The app itself and the charger list are saved automatically. The road map covers Lucknow → Patna and Ayodhya → Prayagraj (zoom up to street level ~13, overzoom to 17). On iPhone: Share → Add to Home Screen.</p>
-  <p class="muted small">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, tiles by <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>. Charger sources are listed on each charger.</p>
+  <p class="muted small" data-i18n="offlineHelp">The app itself and the charger list are saved automatically. The road map covers Lucknow → Patna and Ayodhya → Prayagraj (zoom up to street level ~13, overzoom to 17). On iPhone: Share → Add to Home Screen.</p>
+  <p class="muted small" data-i18n-html="mapCredit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, tiles by <a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a>. Charger sources are listed on each charger.</p>
 </section>
 
 <div id="toast" role="status" hidden></div>
 
+<script src="i18n.js"></script>
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
 <script src="vendor/basemaps.js"></script>

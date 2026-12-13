@@ -1,6 +1,6 @@
 :root{--g:#0b7a4d;--bg:#fff;--fg:#111827;--mut:#6b7280;--line:#e5e7eb;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;height:100dvh;width:100%;overflow:hidden;position:fixed;inset:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--fg);overscroll-behavior:none}
+html,body{margin:0;height:100%;height:100dvh;width:100%;overflow:hidden;position:fixed;inset:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Devanagari","Nirmala UI","Mangal",sans-serif;color:var(--fg);overscroll-behavior:none}
 #map{position:fixed;inset:0}
 button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #topbar{position:fixed;left:8px;right:8px;top:calc(8px + var(--safe-t));display:flex;gap:8px;align-items:center;justify-content:space-between;pointer-events:none;z-index:5}
@@ -259,3 +259,11 @@ body.picking #tripbar{display:none !important}
 .pop .trip-here{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
 .dest-pin .pin-dot>span{display:inline-block;transform:rotate(45deg)}
 .dest-pin .pin-label{margin-top:0;margin-bottom:4px}
+
+/* language switch (settings) */
+#lang-setting{align-items:center;gap:8px;flex-wrap:wrap}
+#lang-setting .seg{display:inline-flex;border:1px solid #d1d5db;border-radius:999px;overflow:hidden;background:#fff}
+#lang-setting .langbtn{min-height:40px;min-width:76px;border:0;background:none;padding:6px 16px;font-weight:600;color:#374151}
+#lang-setting .langbtn.sel{background:#0b7a4d;color:#fff}
+html[lang=hi] body,html[lang=hi]{line-height:1.45}
+html[lang=hi] .pin-label,html[lang=hi] .recent-chip{line-height:1.4}
