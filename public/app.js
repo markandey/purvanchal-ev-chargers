@@ -139,6 +139,7 @@
     state.highwaysOn = !state.highwaysOn;
     try { localStorage.setItem(HW_KEY, state.highwaysOn ? '1' : '0'); } catch (e) {}
     renderHighwayChip();
+    renderFiltersBadge();
     toast(state.highwaysOn ? 'Highlighted highways shown' : 'Highlighted highways hidden');
   }
   async function addHighlightRoads() {
@@ -258,6 +259,7 @@
   }
   function renderTripBar() {
     const bar = $('#tripbar'); if (!bar) return;
+    renderPeek();
     bar.hidden = !trip.dest;
     layoutTopChrome();
     const chip = $('#chip-trip');
@@ -362,7 +364,7 @@
       map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: viewPad(20), duration: 600 });
       }
     } catch (e) {}
-    setSheet(true);
+    setSheet(isWide());
   }
   function clearTrip() {
     trip.seq++; trip.dest = null; trip.route = null; trip.loading = false;
@@ -475,8 +477,8 @@
     requestAnimationFrame(() => setTimeout(() => {
       const el = pp.getElement && pp.getElement(); if (!el || !el.isConnected) return;
       let limit = 0;
-      for (const sel of ['#topbar .brand', '#topbar .chip', '#opbar', '#tripbar']) {
-        document.querySelectorAll(sel).forEach((c) => { if (c.offsetParent === null && c.id !== 'tripbar') return; const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).display !== 'none') limit = Math.max(limit, r.bottom); });
+      for (const sel of ['#topbar .iconbtn', '#topbar .pillbtn', '#filters', '#tripbar', '#legend-intro']) {
+        document.querySelectorAll(sel).forEach((c) => { if (c.hidden) return; const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).display !== 'none') limit = Math.max(limit, r.bottom); });
       }
       limit += 8;
       const r = el.getBoundingClientRect();
@@ -493,6 +495,7 @@
     $('#sheet-toggle').setAttribute('aria-expanded', String(expanded));
     $('#sheet-toggle').textContent = expanded ? 'Hide ⌄' : 'List ⌃';
     $('#sheet-handle').setAttribute('aria-expanded', String(expanded));
+    const pm = $('#peek-main'); if (pm) pm.setAttribute('aria-expanded', String(expanded));
     layoutChrome();
   }
   // Floating buttons follow the real sheet height (measured, so no guessing).
@@ -504,8 +507,9 @@
   // Padding that keeps content clear of the top bar, the floating buttons and the bottom sheet.
   function viewPad(extra) {
     const e = extra || 0;
-    if (isWide()) return { top: 90 + e, bottom: 60 + e, left: 420 + e, right: 80 + e };
-    return { top: 120 + e, bottom: sheetHeight() + 30 + e, left: 44 + e, right: 92 + e };
+    const chrome = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chrome-b')) || 60;
+    if (isWide()) return { top: chrome + 20 + e, bottom: 60 + e, left: (document.body.classList.contains('panel-folded') ? 80 : 420) + e, right: 80 + e };
+    return { top: chrome + 16 + e, bottom: sheetHeight() + 30 + e, left: 44 + e, right: 92 + e };
   }
 
   // ---------- nearest + list ----------
@@ -517,6 +521,8 @@
     $('#count-label').textContent = trip.dest ? visible().length + ' chargers along trip to ' + trip.dest.name : visible().length + ' of ' + state.chargers.length + ' chargers shown';
     if (trip.dest) { trip._n = visible().length; renderTripBar(); } else renderTripBar();
     renderOpChips();
+    renderPeek();
+    renderFiltersBadge();
   }
   function computeNearest() {
     state.nearest = null;
@@ -556,6 +562,7 @@
   }
 
   function renderNearby() {
+    renderPeek();
     if (trip.dest && $('#nearby-list')) { renderTripList(); return; }
     const from = state.me ? state.me : (() => { const m = map.getCenter(); return { lat: m.lat, lon: m.lng }; })();
     const rd = state.me ? roadDataFor() : null;
@@ -578,7 +585,7 @@
         '<div class="nm">' + esc(c.name) + '</div><div class="muted small">' + esc(sub) + '</div>' + actionsHTML(c);
     } else {
       delete card.dataset.id;
-      card.innerHTML = visible().length ? '<p class="muted" style="margin:0">Tap ◎ to find the nearest charger to you.</p>' : '<p class="muted" style="margin:0">All chargers are hidden. Open ☰ to show some.</p>';
+      card.innerHTML = visible().length ? '<p class="muted" style="margin:0">Tap ◎ to find the nearest charger to you.</p>' : '<p class="muted" style="margin:0">All chargers are hidden. Open ⚙ to show some.</p>';
     }
     $('#nearby-head').textContent = !list.length ? '' : !state.me ? 'Chargers near the map centre'
       : rd ? 'Nearby chargers · road distance for the closest ' + Object.keys(rd.byId).length + ', ~ = straight-line'
@@ -774,6 +781,87 @@
     offlineStatus(); toast('Offline map deleted');
   }
 
+
+  // ---------- max-map UI: peek bar, Filters menu, full-screen map, legend intro, desktop panel fold ----------
+  function renderPeek() {
+    const txt = $('#peek-text'), acts = $('#peek-acts');
+    if (!txt) return;
+    let html = '', a = '';
+    if (trip.dest) {
+      const r = trip.route;
+      const sum = trip.loading ? 'Getting route…' : !r ? 'Route unavailable' : r.arrived ? "You're already in Mau" :
+        r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + (r.via ? ' · via ' + r.via : '');
+      html = '<span class="pk trip">Trip:</span><b>' + esc(sum) + '</b> · ' + (trip._n || 0) + ' chargers';
+    } else if (state.nearest) {
+      const c = state.byId[state.nearest.id];
+      const d = state.nearest.road ? fmtKm(state.nearest.road.km) + (state.nearest.road.sec != null ? ' · ' + fmtMin(state.nearest.road.sec) : '')
+        : '~' + fmtKm(state.nearest.d);
+      html = '<span class="pk">Nearest:</span><b>' + esc(c.name) + '</b> · ' + esc(d);
+      a = '<div class="acts" data-id="' + esc(c.id) + '"><a class="act dir" href="' + esc(directionsUrl(c)) + '" target="_blank" rel="noopener" data-act="directions">Directions</a></div>';
+    } else {
+      html = visible().length ? 'Tap ◎ to find the nearest charger' : 'All chargers are hidden';
+    }
+    txt.innerHTML = html;
+    if (acts.dataset.html !== a) { acts.innerHTML = a; acts.dataset.html = a; }
+  }
+
+  function setFilters(open) {
+    const f = $('#filters'); if (!f) return;
+    f.hidden = !open;
+    $('#btn-filters').setAttribute('aria-expanded', String(open));
+  }
+  function renderFiltersBadge() {
+    const b = $('#filters-badge'); if (!b) return;
+    const n = state.hiddenOps.size + (state.highwaysOn === false ? 1 : 0);
+    b.hidden = n === 0;
+    b.textContent = String(n);
+    $('#btn-filters').setAttribute('aria-label', 'Filters and trip' + (n ? ', ' + n + ' active' : ''));
+  }
+
+  // full-screen map (not remembered across reloads)
+  function setFullscreen(on) {
+    document.body.classList.toggle('fs', on);
+    const b = $('#btn-full');
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'Exit full-screen map' : 'Full-screen map');
+    b.title = on ? 'Exit full-screen map' : 'Full-screen map';
+    b.textContent = on ? '✕' : '⛶';
+    if (on) setFilters(false);
+    const real = !IS_IOS && document.fullscreenEnabled && document.documentElement.requestFullscreen;
+    if (real) {
+      if (on && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+    layoutTopChrome();
+    setTimeout(() => { try { map.resize(); } catch (e) {} }, 50);
+  }
+
+  // legend: in the settings panel; shown briefly on the map only on the very first launch
+  const LEGEND_KEY = 'pev-legend-seen-v1';
+  function legendIntro() {
+    let seen = true;
+    try { seen = localStorage.getItem(LEGEND_KEY) === '1'; } catch (e) {}
+    if (seen) return;
+    try { localStorage.setItem(LEGEND_KEY, '1'); } catch (e) {}
+    const el = $('#legend-intro');
+    el.innerHTML = $('#legend').innerHTML;
+    el.hidden = false;
+    setTimeout(() => el.classList.add('fade'), 5000);
+    setTimeout(() => { el.hidden = true; }, 5700);
+  }
+
+  // desktop side panel fold, remembered
+  const FOLD_KEY = 'pev-panel-folded-v1';
+  function setFold(folded, save) {
+    document.body.classList.toggle('panel-folded', folded);
+    const b = $('#panel-fold');
+    b.textContent = folded ? '▶' : '◀';
+    b.setAttribute('aria-expanded', String(!folded));
+    b.setAttribute('aria-label', folded ? 'Unfold the side panel' : 'Fold the side panel');
+    if (save) { try { localStorage.setItem(FOLD_KEY, folded ? '1' : '0'); } catch (e) {} }
+    layoutChrome();
+  }
+
   // ---------- UI wiring ----------
   function wire() {
     $('#btn-locate').addEventListener('click', locate);
@@ -786,7 +874,17 @@
     $('#tripbar-clear').addEventListener('click', clearTrip);
     $('#tripbar-change').addEventListener('click', openTripPicker);
     document.querySelectorAll('#tripbar [data-buf]').forEach((b) => b.addEventListener('click', () => { trip.buffer = +b.dataset.buf; refreshMapData(); }));
-    $('#btn-manage').addEventListener('click', () => { $('#manage').hidden = false; renderManage(); });
+    $('#btn-manage').addEventListener('click', () => { setFilters(false); $('#manage').hidden = false; renderManage(); });
+    $('#btn-filters').addEventListener('click', (e) => { e.stopPropagation(); setFilters($('#filters').hidden); });
+    $('#filters-close').addEventListener('click', () => setFilters(false));
+    document.addEventListener('click', (e) => { const f = $('#filters'); if (!f.hidden && !e.target.closest('#filters') && !e.target.closest('#btn-filters')) setFilters(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#filters').hidden) setFilters(false); });
+    $('#chip-trip').addEventListener('click', () => setFilters(false));
+    $('#peek-main').addEventListener('click', () => setSheet(true));
+    $('#btn-full').addEventListener('click', () => setFullscreen(!document.body.classList.contains('fs')));
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs') && !IS_IOS) setFullscreen(false); });
+    $('#panel-fold').addEventListener('click', () => setFold(!document.body.classList.contains('panel-folded'), true));
+    try { setFold(localStorage.getItem(FOLD_KEY) === '1', false); } catch (e) { setFold(false, false); }
     $('#manage-close').addEventListener('click', () => ($('#manage').hidden = true));
     $('#btn-offline').addEventListener('click', () => { $('#offline').hidden = false; offlineStatus(); });
     $('#offline-close').addEventListener('click', () => ($('#offline').hidden = true));
@@ -817,8 +915,7 @@
       setSheet(true);
     });
     if (window.ResizeObserver) new ResizeObserver(layoutChrome).observe($('#sheet'));
-    if (window.ResizeObserver) new ResizeObserver(layoutTripbar).observe($('#opbar'));
-    if (window.ResizeObserver) { const ro = new ResizeObserver(layoutTopChrome); ro.observe($('#opbar')); ro.observe($('#topbar')); ro.observe($('#tripbar')); }
+    if (window.ResizeObserver) { const ro = new ResizeObserver(layoutTopChrome); ro.observe($('#topbar')); ro.observe($('#tripbar')); }
     window.addEventListener('resize', layoutTopChrome);
     layoutTopChrome();
     window.addEventListener('resize', layoutChrome);
@@ -829,19 +926,15 @@
   // Bottom edge of the top chrome (header, chip row, trip bar when shown), used to keep the side panel / sheet below it.
   function layoutTopChrome() {
     let bottom = 0;
-    for (const sel of ['#topbar .brand', '#topbar .chip', '#opbar']) {
-      document.querySelectorAll(sel).forEach((el) => { const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom); });
+    for (const sel of ['#topbar .iconbtn', '#topbar .pillbtn']) {
+      document.querySelectorAll(sel).forEach((el) => { const r = el.getBoundingClientRect(); if (r.height && getComputedStyle(el).display !== 'none') bottom = Math.max(bottom, r.bottom); });
     }
     const tb = $('#tripbar');
     if (tb && !tb.hidden) bottom = Math.max(bottom, tb.getBoundingClientRect().bottom);
     if (bottom > 0) document.documentElement.style.setProperty('--chrome-b', Math.round(bottom) + 'px');
     layoutChrome();
   }
-  function layoutTripbar() {
-    const ob = $('#opbar'), tb = $('#tripbar');
-    if (ob && tb) tb.style.top = Math.round(ob.getBoundingClientRect().bottom + 6) + 'px';
-    layoutTopChrome();
-  }
+  function layoutTripbar() { layoutTopChrome(); }
 
   // ---------- app updates (service worker) ----------
   function setupUpdates() {
@@ -899,6 +992,7 @@
     loadTripRoutes();
     refreshMapData();
     offlineStatus();
+    legendIntro();
     // tapping the map collapses the expanded list
     map.on('click', (e) => {
       const hit = map.queryRenderedFeatures(e.point, { layers: ['chargers', 'nearest-dot'] }).length;

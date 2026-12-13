@@ -20,15 +20,21 @@
 <div id="map" aria-label="Map"></div>
 
 <header id="topbar">
-  <div class="brand"><img src="icons/icon-192.png" alt=""><div><h1>Purvanchal EV Chargers</h1><span id="count-label">Loading…</span></div></div>
-  <button id="btn-offline" class="chip" title="Offline map">⬇ Offline map</button>
+  <button id="btn-manage" class="iconbtn appbtn" title="Settings, legend and about" aria-label="Settings, legend and about"><img src="icons/icon-192.png" alt=""></button>
+  <div class="top-right">
+    <button id="btn-filters" class="pillbtn" aria-expanded="false" aria-controls="filters" title="Filters and trip">Filters<span id="filters-badge" class="badge-n" hidden></span></button>
+    <button id="btn-full" class="iconbtn" title="Full-screen map" aria-label="Full-screen map" aria-pressed="false">⛶</button>
+  </div>
 </header>
 
-<div id="opbar" aria-label="Show or hide operators">
-  <button class="opchip" data-op="jio" aria-pressed="true">Jio-bp</button>
-  <button class="opchip" data-op="tata" aria-pressed="true">Tata Power</button>
-  <button id="chip-highways" class="opchip hw" aria-pressed="true" title="Show or hide highlighted highways">Highways</button>
-  <button id="chip-trip" class="opchip" aria-pressed="false" title="Chargers along a trip">Trip</button>
+<div id="filters" hidden role="dialog" aria-label="Filters and trip">
+  <div class="filters-head"><b>Filters</b><button id="filters-close" class="icon" aria-label="Close filters">✕</button></div>
+  <div id="opbar" aria-label="Show or hide operators">
+    <button class="opchip" data-op="jio" aria-pressed="true">Jio-bp</button>
+    <button class="opchip" data-op="tata" aria-pressed="true">Tata Power</button>
+    <button id="chip-highways" class="opchip hw" aria-pressed="true" title="Show or hide highlighted highways">Highways</button>
+  </div>
+  <button id="chip-trip" class="opchip tripchip" aria-pressed="false" title="Chargers along a trip">Trip: chargers along a route…</button>
 </div>
 
 <div id="tripbar" hidden aria-label="Trip">
@@ -37,19 +43,24 @@
   <button id="tripbar-clear" class="icon" aria-label="Clear trip">✕</button>
 </div>
 
+<div id="legend-intro" class="legend-box" hidden aria-live="polite"></div>
+
 <div id="fab">
   <button id="btn-locate" class="fab" title="My location" aria-label="Jump to my location">◎</button>
-  <button id="btn-list" class="fab" title="Nearby list" aria-label="Show nearby chargers list">≡</button>
-  <button id="btn-manage" class="fab" title="Manage chargers" aria-label="Manage charger list">⚙</button>
+  <button id="btn-list" class="fab" title="Nearby list" aria-label="Show nearby chargers list" hidden>≡</button>
 </div>
 
 <section id="sheet" class="collapsed" aria-label="Nearby chargers">
+  <button id="panel-fold" aria-label="Fold the side panel" aria-expanded="true" title="Fold / unfold the side panel">◀</button>
   <div class="sheet-top">
     <button id="sheet-handle" aria-label="Expand or collapse the nearby list" aria-expanded="false"><span></span></button>
     <button id="sheet-toggle" aria-expanded="false" aria-controls="nearby-list" aria-label="Expand or collapse the nearby list">List ⌃</button>
   </div>
+  <div id="peek">
+    <button id="peek-main" aria-label="Expand the nearby list" aria-expanded="false"><span id="peek-text"></span><span class="peek-up" aria-hidden="true">⌃</span></button>
+    <span id="peek-acts"></span>
+  </div>
   <div id="nearest-card"><p class="muted">Tap ◎ to find the nearest charger to you.</p></div>
-  <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i>Car DC fast charger</span><span><i style="background:#f97316"></i>Nearest</span><span><i style="background:#2563eb"></i>You</span><span id="legend-hw"><i class="ln"></i>Purvanchal Expwy · NH 24 · divided highways</span></div>
   <div id="nearby-head" class="muted"></div>
   <ol id="nearby-list"></ol>
 </section>
@@ -69,10 +80,18 @@
   <p class="muted small">Shows visible chargers within a corridor around the driving route, in order along the route, with km from the start and distance off the route. Online, the route starts at your location if known. Offline, saved routes from Mau are used. Routes © OpenStreetMap contributors, routing by OSRM.</p>
 </section>
 
-<section id="manage" class="panel" hidden aria-label="Manage chargers">
+<section id="manage" class="panel" hidden aria-label="Settings and manage chargers">
   <div class="panel-head">
-    <h2>Manage chargers</h2>
+    <h2>Settings · manage chargers</h2>
     <button id="manage-close" class="icon" aria-label="Close">✕</button>
+  </div>
+  <div id="about" class="about">
+    <div class="about-title"><img src="icons/icon-192.png" alt=""><b>Purvanchal EV Chargers</b></div>
+    <div id="count-label" class="small">Loading…</div>
+    <div id="legend" class="small muted"><span><i style="background:#0b7a4d"></i>Car DC fast charger</span><span><i style="background:#f97316"></i>Nearest</span><span><i style="background:#2563eb"></i>You</span><span id="legend-hw"><i class="ln"></i>Purvanchal Expwy · NH 24 · divided highways</span></div>
+    <div class="row">
+      <button id="btn-offline" class="btn">⬇ Offline map</button>
+    </div>
   </div>
   <p class="muted small">Untick a charger to hide it from the map and from "nearest". Saved on this device.</p>
   <div class="row" id="manage-ops">

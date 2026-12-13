@@ -128,3 +128,93 @@ body.sheet-open #fab{bottom:calc(58vh + 12px)}
   #sheet,#sheet.collapsed{max-height:calc(100dvh - var(--chrome-b) - 22px);overflow:hidden}
   #nearby-list{min-height:0}
 }
+
+/* ================= max-map UI (compact top row, peek bar, Filters, fullscreen) ================= */
+:root{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
+#topbar{left:calc(8px + var(--safe-l));right:calc(8px + var(--safe-r));top:calc(8px + var(--safe-t));align-items:flex-start}
+.iconbtn{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(0,0,0,.18);display:inline-flex;align-items:center;justify-content:center;font-size:20px;color:#1f2937;padding:0;flex:none}
+.appbtn img{width:36px;height:36px;border-radius:50%}
+.top-right{display:flex;gap:8px;align-items:center}
+.pillbtn{position:relative;min-height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.96);box-shadow:0 2px 10px rgba(0,0,0,.18);padding:0 16px;font-size:14px;font-weight:600;color:#065f46;display:inline-flex;align-items:center;gap:6px}
+.pillbtn[aria-expanded="true"]{background:#065f46;color:#fff}
+.badge-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:700}
+.badge-n[hidden]{display:none}
+
+#filters{position:fixed;right:calc(8px + var(--safe-r));top:calc(58px + var(--safe-t));z-index:8;width:min(300px, calc(100vw - 16px));background:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.22);padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px}
+#filters[hidden]{display:none}
+.filters-head{display:flex;justify-content:space-between;align-items:center;min-height:40px}
+#opbar{position:static;display:flex;flex-wrap:wrap;gap:8px;max-width:none}
+#opbar .opchip,.tripchip{min-height:40px;padding:8px 14px;box-shadow:none}
+.tripchip{align-self:flex-start;color:#1e3a8a}
+.tripchip.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+
+#tripbar{left:calc(8px + var(--safe-l));right:calc(8px + var(--safe-r));top:calc(58px + var(--safe-t));min-height:44px;padding:2px 4px 2px 10px;border-radius:14px}
+#tripbar .trip-info-btn{min-height:40px}
+#tripbar .bufs button{min-width:32px;min-height:36px}
+#tripbar .icon{width:40px;height:40px}
+
+/* peek bar (phone, collapsed sheet) */
+#peek{display:none;align-items:center;gap:8px;min-height:48px;padding:2px 0}
+#peek-main{flex:1;min-width:0;min-height:44px;border:0;background:none;text-align:left;font-size:14px;display:flex;align-items:center;gap:6px;padding:0 2px;color:var(--fg)}
+#peek-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#peek-text b{font-weight:700}
+#peek-text .pk{color:#c2410c;font-weight:700;margin-right:4px}
+#peek-text .pk.trip{color:#1d4ed8}
+.peek-up{color:var(--mut);font-size:16px;flex:none}
+#peek-acts{flex:none;display:flex}
+#peek-acts .acts{margin:0}
+#peek-acts .act{min-height:40px}
+#sheet.collapsed #peek{display:flex}
+#sheet.collapsed .sheet-top{display:none}
+#sheet.collapsed #nearest-card{display:none}
+#sheet:not(.collapsed) #peek{display:none}
+#sheet.collapsed{padding-top:4px;padding-bottom:calc(4px + var(--safe-b))}
+#panel-fold{display:none}
+#sheet-toggle{min-height:32px}
+
+/* legend intro (first launch only) */
+.legend-box{pointer-events:none;position:fixed;left:calc(8px + var(--safe-l));top:calc(58px + var(--safe-t));z-index:4;background:rgba(255,255,255,.94);border-radius:12px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.14);font-size:12px;color:#374151;display:flex;flex-direction:column;gap:3px;transition:opacity .6s}
+.legend-box[hidden]{display:none}
+.legend-box.fade{opacity:0}
+.legend-box span{white-space:nowrap}
+.legend-box i,#legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.legend-box i.ln,#legend i.ln{width:16px;height:5px;border-radius:2px;background:#FFD400;box-shadow:0 0 0 1.5px #8a6d00}
+#legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0}
+.about{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#f9fafb}
+.about-title{display:flex;gap:8px;align-items:center}
+.about-title img{width:28px;height:28px;border-radius:8px}
+#count-label{color:var(--mut);margin-top:4px}
+.about .row{margin-top:6px}
+#btn-offline.ready{background:#e7f6ee;color:var(--g);border-color:#bfe6d0}
+
+.maplibregl-ctrl-top-right{top:calc(56px + var(--safe-t));right:var(--safe-r)}
+.maplibregl-ctrl-bottom-left{bottom:calc(var(--sheet-h, 60px) + 6px + var(--safe-b));left:var(--safe-l)}
+.maplibregl-ctrl-bottom-right{bottom:calc(var(--sheet-h, 60px) + var(--safe-b))}
+#fab{right:calc(10px + var(--safe-r));bottom:calc(var(--sheet-h, 60px) + 12px)}
+#btn-list[hidden]{display:none}
+
+/* full-screen map: hide all UI except locate, zoom and the exit button */
+body.fs #filters,body.fs #tripbar,body.fs #sheet,body.fs #legend-intro,body.fs #btn-manage,body.fs #btn-filters{display:none !important}
+body.fs #btn-full{background:#111827;color:#fff}
+
+/* desktop: side panel can fold to a thin strip */
+@media (min-width:800px){
+  #sheet,#sheet.collapsed{left:calc(12px + var(--safe-l))}
+  #panel-fold{display:flex;align-items:center;justify-content:center;position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#f9fafb;color:#374151;font-size:14px;z-index:2}
+  #sheet:not(.collapsed) .sheet-top{padding-right:44px}
+  #sheet.collapsed #peek{padding-right:44px}
+  body.panel-folded #sheet{width:48px;padding:0;bottom:auto;height:48px;border-radius:14px;overflow:visible}
+  body.panel-folded #sheet > *:not(#panel-fold){display:none !important}
+  body.panel-folded #panel-fold{top:4px;right:4px;left:4px;width:40px}
+}
+
+/* desktop: the side panel always shows the full card + list (collapsed state only matters on phones) */
+@media (min-width:800px){
+  #sheet.collapsed #peek{display:none}
+  #sheet.collapsed .sheet-top{display:flex}
+  #sheet.collapsed #nearest-card{display:block}
+  #sheet.collapsed #nearby-head{display:block}
+  #sheet.collapsed #nearby-list{display:block}
+  #sheet .sheet-top{padding-right:44px}
+  #sheet .sheet-top #sheet-handle{margin-right:0}
+}

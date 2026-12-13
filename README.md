@@ -7,7 +7,7 @@ An **offline-first Progressive Web App** that shows public EV charging stations 
 ## Features
 
 - **Offline road map** – a vector basemap (highways, main roads, local streets, rivers, place names) for the whole region, stored in the repo as a single PMTiles file and rendered with MapLibre GL JS. Zoom and pan freely; tiles go to zoom 13 and are over-zoomed up to 17.
-- **Download for offline** – tap **⬇ Offline map** → *Download map* (≈57 MB, with a progress bar). The file is saved in the browser's Cache Storage; the app shell, fonts, icons and charger list are cached automatically by the service worker. After that the app works with no network.
+- **Download for offline** – tap the app icon (⚙ settings) → **⬇ Offline map** → *Download map* (≈57 MB, with a progress bar). The file is saved in the browser's Cache Storage; the app shell, fonts, icons and charger list are cached automatically by the service worker. After that the app works with no network.
 - **My location** – the ◎ button centres the map on you (blue dot + accuracy circle, keeps updating).
 - **Compact nearby bar** – after locating, the nearby list collapses to a small bottom bar showing only the NEAREST charger (name, distance, direction), so the map stays visible. Expand it with the handle, the *List ⌃* button, the ≡ button or a swipe up; collapse it by tapping the map, the handle, *Hide ⌄* or a swipe down. Tapping a list item flies to that charger and collapses the list.
 - **Operator chips** – the *Jio-bp* and *Tata Power* chips under the title bar (also in the ⚙ panel) hide or show all stations of that operator in one tap. They show the count and a *hidden* state, are saved on the device, and combine with individual hides (showing an operator again keeps chargers you hid one by one hidden). *Reset* in the ⚙ panel clears both.
@@ -78,7 +78,14 @@ npx playwright test                # map renders, markers, nearest (mock Mau), h
 Deployment: GitHub Actions (`.github/workflows/pages.yml`) publishes the `public/` folder to GitHub Pages on every push to `main`.
 
 ## Limitations
-- On desktop the side panel starts below the header and chip row (the height of the header, chips and trip bar is measured, so wrapped chips are handled).
+- On desktop the side panel starts below the top row (the height of the top buttons and trip bar is measured).
 - Distances are road distances only for the ~10 closest chargers and only when online; otherwise they are straight-line (marked "~").
 - Map detail stops at zoom 13 (beyond that it is magnified); building outlines and the smallest lanes are not included, to keep the download small.
 - Charger availability, pricing and live status are not shown (no live API).
+
+## More map area (compact UI)
+- **Top row** – a round app-icon button (opens settings: shown count, legend, offline map, manage chargers), a **Filters** button and a full-screen button ⛶. The Filters menu holds the Jio-bp, Tata Power and Highways toggles and the Trip picker; its badge counts active filters (hidden operators, highways hidden).
+- **Peek bar** – on phones the bottom sheet starts collapsed as a slim bar: "Nearest: … · km · min" with **Directions** (in trip mode: the trip summary). Tap or swipe it up for the full list; swipe down or tap the map to collapse.
+- **Desktop panel** – ◀/▶ folds the side panel to a thin strip; the state is remembered on the device.
+- **Full-screen map** – ⛶ hides all UI except the map, locate, zoom and the exit button; charger popups still work. Real browser fullscreen is requested where supported (not on iOS). Not remembered across reloads.
+- **Legend** – the colour key is in the settings panel and is shown on the map for a few seconds only on the first launch.

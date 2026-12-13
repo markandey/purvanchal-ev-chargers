@@ -11,6 +11,11 @@ const roadFeatures = (page) => page.evaluate(() => window.__pev.map.queryRendere
 const chargerFeatures = (page) => page.evaluate(() => window.__pev.map.queryRenderedFeatures({ layers: ['chargers'] }).length);
 
 test.use({ geolocation: MAU, permissions: ['geolocation'] });
+// The operator / highways / trip toggles live in the Filters menu: open it if it is closed.
+async function openFilters(page) {
+  if (await page.evaluate(() => document.querySelector('#filters').hidden)) await page.click('#btn-filters');
+  await expect(page.locator('#filters')).toBeVisible();
+}
 // By default pretend the routing service is unreachable, so existing tests see straight-line distances.
 test.beforeEach(async ({ context }) => { await context.route(/router\.project-osrm\.org/, (route) => route.abort()); });
 
@@ -59,7 +64,7 @@ test('locate highlights nearest charger (mock Mau)', async ({ page }) => {
   console.log('Nearest to Mau mock:', res.name, res.km.toFixed(2), 'km');
   await page.screenshot({ path: SHOTS + '/02-nearest-from-mau.png' });
   // tap list item flies there
-  await page.click('#sheet-toggle');
+  await page.click('#peek-main');
   await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
   const id2 = await page.locator('#nearby-list li').nth(1).getAttribute('data-id');
   await page.locator('#nearby-list li').nth(1).click();
@@ -109,6 +114,7 @@ test('works offline after download', async ({ page, context }) => {
   await page.goto('./');
   await ready(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.click('#btn-manage');
   await page.click('#btn-offline');
   await page.click('#btn-download');
   await expect(page.locator('#offline-status')).toContainText('saved on this device', { timeout: 90000 });
@@ -151,8 +157,11 @@ test('after locating, the list collapses to a compact bar and the map is unobstr
   // collapsed: only the NEAREST card is shown
   await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
   await expect(page.locator('#nearby-list')).toBeHidden();
-  await expect(page.locator('#nearest-card')).toBeVisible();
-  await expect(page.locator('#nearest-card .nm')).not.toBeEmpty();
+  // collapsed = slim peek bar with the nearest charger on one line and Directions
+  await expect(page.locator('#peek')).toBeVisible();
+  await expect(page.locator('#nearest-card')).toBeHidden();
+  await expect(page.locator('#peek-text')).toContainText('Nearest:');
+  await expect(page.locator('#peek-acts .act.dir')).toBeVisible();
   await expect(page.locator('#nearest-card .dist')).toContainText(/km|m/);
   const sheet = await box(page, '#sheet');
   const vp = page.viewportSize();
@@ -174,8 +183,8 @@ test('after locating, the list collapses to a compact bar and the map is unobstr
   }
   await page.screenshot({ path: SHOTS + '/05-located-collapsed.png' });
 
-  // expand via the toggle
-  await page.click('#sheet-toggle');
+  // expand via the peek bar
+  await page.click('#peek-main');
   await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
   await expect(page.locator('#nearby-list')).toBeVisible();
   await page.waitForTimeout(400);
@@ -187,14 +196,14 @@ test('after locating, the list collapses to a compact bar and the map is unobstr
   await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
   await expect(page.locator('#nearby-list')).toBeHidden();
 
-  // handle expands, toggle collapses
-  await page.click('#sheet-handle');
+  // peek expands, toggle collapses
+  await page.click('#peek-main');
   await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
   await page.click('#sheet-toggle');
   await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
 
-  // the list button opens the list
-  await page.click('#btn-list');
+  // tapping the peek bar opens the list
+  await page.click('#peek-main');
   await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
 
   // tapping a list item flies there and collapses the list
@@ -305,6 +314,7 @@ test('operator chips hide/show all Jio-bp and Tata Power stations, persist, and 
   await page.evaluate((id) => { const s = window.__pev; s.hidden.add(id); localStorage.setItem('pev-hidden-v1', JSON.stringify([...s.hidden])); }, jioId);
 
   // hide all Tata Power
+  await openFilters(page);
   await page.click('#opbar [data-op="tata"]');
   await expect(page.locator('#opbar [data-op="tata"]')).toHaveClass(/off/);
   await expect(page.locator('#opbar [data-op="tata"]')).toContainText('hidden');
@@ -314,6 +324,7 @@ test('operator chips hide/show all Jio-bp and Tata Power stations, persist, and 
   expect(await page.evaluate(() => window.__pev.chargers.filter((c) => !window.__pev.hidden.has(c.id) && !window.__pev.hiddenOps.size ? false : false).length)).toBe(0);
 
   // hide all Jio-bp too
+  await openFilters(page);
   await page.click('#opbar [data-op="jio"]');
   // shown count = total - Tata - Jio - the one individually hidden Jio station
   await expect(page.locator('#count-label')).toHaveText((counts.total - counts.tata - counts.jio) + ' of ' + counts.total + ' chargers shown');
@@ -331,11 +342,13 @@ test('operator chips hide/show all Jio-bp and Tata Power stations, persist, and 
   expect(await page.evaluate(() => window.__pev.byId[window.__pev.nearest.id].operator)).not.toMatch(/tata|jio/i);
 
   // show Tata again: nearest returns to Tata; Jio still hidden
+  await openFilters(page);
   await page.click('#opbar [data-op="tata"]');
   await expect(page.locator('#opbar [data-op="tata"]')).not.toHaveClass(/off/);
   expect(await page.evaluate(() => window.__pev.byId[window.__pev.nearest.id].operator)).toMatch(/tata/i);
 
   // show Jio again: the individually hidden Jio station stays hidden
+  await openFilters(page);
   await page.click('#opbar [data-op="jio"]');
   expect(await page.evaluate((id) => window.__pev.hidden.has(id), jioId)).toBe(true);
   // all back except the one individually hidden Jio station
@@ -408,6 +421,7 @@ test('online: road distances from OSRM re-rank the nearest charger and label the
   await page.screenshot({ path: SHOTS + '/09-road-distance-online.png' });
 
   // hiding an operator changes the visible set -> one more request, still road-ranked
+  await openFilters(page);
   await page.click('#opbar [data-op="tata"]');
   await expect.poll(() => osrmCalls.length).toBe(2);
   await expect(page.locator('#nearest-card .dist')).toContainText('by road');
@@ -463,6 +477,7 @@ test('highlighted highways (Purvanchal Expressway, NH 24, divided highways) rend
   await page.screenshot({ path: SHOTS + '/11-highways-region.png' });
 
   // hide via chip
+  await openFilters(page);
   await page.click('#chip-highways');
   await expect(page.locator('#chip-highways')).toHaveClass(/off/);
   await expect.poll(async () => page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
@@ -476,6 +491,7 @@ test('highlighted highways (Purvanchal Expressway, NH 24, divided highways) rend
   expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
 
   // show again, persists too
+  await openFilters(page);
   await page.click('#chip-highways');
   await page.reload();
   await ready(page);
@@ -487,7 +503,7 @@ test('one-tap actions: Directions, Call only with a real phone, Open app for kno
   await page.goto('./');
   await ready(page);
   await page.click('#btn-locate');
-  await page.waitForSelector('#nearest-card .acts');
+  await page.waitForSelector('#nearest-card .acts', { state: 'attached' });
   const card = await page.evaluate(() => ({ id: document.querySelector('#nearest-card').dataset.id, acts: [...document.querySelectorAll('#nearest-card .acts a')].map((a) => [a.dataset.act, a.getAttribute('href')]) }));
   const c = await page.evaluate((id) => window.__pev.byId[id], card.id);
   console.log('nearest', c.name, c.operator, 'phone', c.phone, JSON.stringify(card.acts));
@@ -498,7 +514,7 @@ test('one-tap actions: Directions, Call only with a real phone, Open app for kno
   // tapping an action does not open the charger popup
   // popup actions
   await page.evaluate((id) => { document.querySelector('#nearby-list'); }, card.id);
-  await page.click('#btn-list');
+  await page.click('#peek-main');
   await page.locator('#nearby-list li').first().click();
   await page.waitForSelector('.maplibregl-popup .acts');
   const pop = await page.evaluate(() => [...document.querySelectorAll('.maplibregl-popup .acts a')].map((a) => a.dataset.act));
@@ -539,7 +555,7 @@ test('one-tap actions: Directions, Call only with a real phone, Open app for kno
   await ip.goto(new URL('./', page.url()).href);
   await ready(ip);
   await ip.click('#btn-locate');
-  await ip.waitForSelector('#nearest-card .acts');
+  await ip.waitForSelector('#nearest-card .acts', { state: 'attached' });
   const iosApp = await ip.evaluate(() => { const a = document.querySelector('#nearest-card .acts a[data-act="app"]'); return a && a.getAttribute('href'); });
   console.log('iOS app link', iosApp);
   expect(iosApp).toMatch(/^https:\/\/apps\.apple\.com\//);
@@ -559,7 +575,8 @@ test('trip: online route from current location, corridor filter, order, buffer, 
   await page.goto('./');
   await ready(page);
   await page.click('#btn-locate');
-  await page.waitForSelector('#nearest-card .tag');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await openFilters(page);
   await page.click('#chip-trip');
   await expect(page.locator('#trip-panel')).toBeVisible();
   expect(await page.locator('#trip-dest option').count()).toBe(14);
@@ -619,8 +636,9 @@ test('trip offline: uses the saved Mau route and says so', async ({ page, contex
   // a location away from Mau
   await context.setGeolocation({ latitude: 26.7606, longitude: 83.3732, accuracy: 30 });
   await page.click('#btn-locate');
-  await page.waitForSelector('#nearest-card .tag');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
   await context.setOffline(true);
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'patna');
   await page.click('#trip-go');
@@ -640,7 +658,7 @@ test('trip offline: uses the saved Mau route and says so', async ({ page, contex
 const overlapInfo = (page) => page.evaluate(() => {
   const rect = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
   const ov = (a, c) => a.l < c.r - 0.5 && c.l < a.r - 0.5 && a.t < c.b - 0.5 && c.t < a.b - 0.5;
-  const sheet = rect('#sheet'), op = rect('#opbar'), top = rect('#topbar'), tb = rect('#tripbar');
+  const sheet = rect('#sheet'), op = rect('#topbar .top-right'), top = rect('#topbar'), tb = rect('#tripbar');
   const tripShown = !document.querySelector('#tripbar').hidden;
   return { chipsOverlapPanel: ov(op, sheet), headerOverlapPanel: ov(top, sheet), tripBarOverlapPanel: tripShown && ov(tb, sheet),
     panelTop: Math.round(sheet.t), panelBottom: Math.round(sheet.b), chipsBottom: Math.round(op.b), tripBarBottom: tripShown ? Math.round(tb.b) : null,
@@ -653,8 +671,8 @@ for (const [w, h] of [[1280, 800], [1440, 900], [650, 700], [390, 844]]) {
     await page.goto('./');
     await ready(page);
     await page.click('#btn-locate');
-    await page.waitForSelector('#nearest-card .tag');
-    if (w < 800) { await page.click('#btn-list'); await page.waitForTimeout(500); }
+    await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+    if (w < 800) { await page.click('#peek-main'); await page.waitForTimeout(500); }
     await page.waitForTimeout(500);
     let m = await overlapInfo(page);
     console.log(w + 'x' + h, 'normal', JSON.stringify(m));
@@ -664,13 +682,15 @@ for (const [w, h] of [[1280, 800], [1440, 900], [650, 700], [390, 844]]) {
     if (w >= 800) expect(m.panelTop).toBeGreaterThanOrEqual(m.chipsBottom);
     await page.screenshot({ path: SHOTS + '/17-layout-' + w + 'x' + h + '.png' });
     // chips wrapped / hidden state and trip bar
+    await openFilters(page);
     await page.click('#opbar [data-op="jio"]');
+    await openFilters(page);
     await page.click('#chip-trip');
     await page.selectOption('#trip-dest', 'varanasi');
     await page.click('#trip-go');
     await expect(page.locator('#tripbar')).toBeVisible();
     await page.waitForTimeout(1200);
-    if (w < 800 && await page.evaluate(() => document.querySelector('#sheet').classList.contains('collapsed'))) await page.click('#btn-list');
+    if (w < 800 && await page.evaluate(() => document.querySelector('#sheet').classList.contains('collapsed'))) await page.click('#peek-main');
     await page.waitForTimeout(500);
     m = await overlapInfo(page);
     console.log(w + 'x' + h, 'trip', JSON.stringify(m));
@@ -683,14 +703,18 @@ for (const [w, h] of [[1280, 800], [1440, 900], [650, 700], [390, 844]]) {
 test('sheet handle has no focus outline after mouse click, keyboard focus stays visible', async ({ page }) => {
   await page.goto('./');
   await ready(page);
-  await page.click('#sheet-handle');
+  await page.click('#peek-main'); // the handle is shown in the expanded list
+  await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
+  await page.click('#sheet-handle'); // collapses the list on phones
+  await page.click('#peek-main'); // expand again so the handle is visible
+  await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
   const mouse = await page.evaluate(() => { const h = document.querySelector('#sheet-handle'); return { fv: h.matches(':focus-visible'), outline: getComputedStyle(h).outlineStyle }; });
   console.log('after mouse click', JSON.stringify(mouse));
   expect(mouse.outline === 'none' || !mouse.fv).toBe(true);
   await page.evaluate(() => document.querySelector('#sheet-handle').blur());
   // keyboard: tab until the handle is focused
   let kb = null;
-  for (let i = 0; i < 30 && !(kb && kb.focused); i++) {
+  for (let i = 0; i < 60 && !(kb && kb.focused); i++) {
     await page.keyboard.press('Tab');
     kb = await page.evaluate(() => { const h = document.querySelector('#sheet-handle'); return { focused: document.activeElement === h, fv: h.matches(':focus-visible'), outline: getComputedStyle(h).outlineStyle }; });
   }
@@ -706,7 +730,7 @@ test('charger popup near the top of the screen is moved clear of the chip row', 
   // put a charger just below the chip row
   const target = await page.evaluate(() => {
     const m = window.__pev.map;
-    const chips = document.querySelector('#opbar').getBoundingClientRect();
+    const chips = document.querySelector('#topbar .top-right').getBoundingClientRect();
     const c = window.__pev.chargers.find((x) => /Kopaganj/.test(x.name)) || window.__pev.chargers[0];
     m.jumpTo({ center: [c.lon, c.lat], zoom: 13 });
     const p = m.project([c.lon, c.lat]);
@@ -721,7 +745,7 @@ test('charger popup near the top of the screen is moved clear of the chip row', 
   const res = await page.evaluate(() => {
     const p = document.querySelector('.maplibregl-popup').getBoundingClientRect();
     let limit = 0;
-    for (const sel of ['#topbar .brand', '#opbar']) document.querySelectorAll(sel).forEach((c) => { limit = Math.max(limit, c.getBoundingClientRect().bottom); });
+    for (const sel of ['#topbar .iconbtn', '#topbar .pillbtn']) document.querySelectorAll(sel).forEach((c) => { limit = Math.max(limit, c.getBoundingClientRect().bottom); });
     return { popupTop: Math.round(p.top), chromeBottom: Math.round(limit) };
   });
   console.log('popup', JSON.stringify(res), 'charger y before click', Math.round(target.y));
@@ -738,6 +762,7 @@ test('trip destinations include Mau (home) and Varanasi Airport; airport has a b
   expect(air.coordinates.length).toBeGreaterThan(20);
   expect(Math.abs(air.dest[0] - 82.8593)).toBeLessThan(0.001);
   expect(data.destinations.some((d) => d.key === 'mau')).toBe(true);
+  await openFilters(page);
   await page.click('#chip-trip');
   const opts = await page.locator('#trip-dest option').allTextContents();
   console.log('destinations', JSON.stringify(opts));
@@ -763,7 +788,8 @@ test('trip to Mau: online routes from current location; offline near Mau says al
   await page.goto('./');
   await ready(page);
   await page.click('#btn-locate');
-  await page.waitForSelector('#nearest-card .tag');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'mau');
   await page.click('#trip-go');
@@ -774,6 +800,7 @@ test('trip to Mau: online routes from current location; offline near Mau says al
 
   // offline, in Gorakhpur -> reversed saved Mau -> Gorakhpur route
   await context.setOffline(true);
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'mau');
   await page.click('#trip-go');
@@ -791,6 +818,7 @@ test('trip to Mau: online routes from current location; offline near Mau says al
   // offline, in Mau -> already in Mau
   await context.setGeolocation({ latitude: 25.94, longitude: 83.56, accuracy: 30 });
   await page.waitForTimeout(1500);
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'mau');
   await page.click('#trip-go');
@@ -832,7 +860,8 @@ test('Ayodhya trip goes via Tanda: saved route, online from Mau side, not from L
   await page.goto('./');
   await ready(page);
   await page.click('#btn-locate'); // Mau
-  await page.waitForSelector('#nearest-card .tag');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'ayodhya');
   await page.click('#trip-go');
@@ -848,6 +877,7 @@ test('Ayodhya trip goes via Tanda: saved route, online from Mau side, not from L
   // from Lucknow: via route is much longer -> direct route, no "via Tanda"
   await context.setGeolocation({ latitude: 26.8467, longitude: 80.9462, accuracy: 30 });
   await page.waitForTimeout(1500);
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'ayodhya');
   await page.click('#trip-go');
@@ -861,6 +891,7 @@ test('Ayodhya trip goes via Tanda: saved route, online from Mau side, not from L
   await page.waitForTimeout(1500);
   reqs.length = 0;
   await mockRoutes(context, reqs, (start, via) => (via ? 185 : 203));
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'mau');
   await page.click('#trip-go');
@@ -877,8 +908,9 @@ test('Ayodhya trip offline from Mau uses the saved route through Tanda; Mau retu
   await page.reload();
   await ready(page);
   await page.click('#btn-locate');
-  await page.waitForSelector('#nearest-card .tag');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
   await context.setOffline(true);
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'ayodhya');
   await page.click('#trip-go');
@@ -895,6 +927,7 @@ test('Ayodhya trip offline from Mau uses the saved route through Tanda; Mau retu
 
   await context.setGeolocation({ latitude: 26.7922, longitude: 82.1998, accuracy: 30 });
   await page.waitForTimeout(1500);
+  await openFilters(page);
   await page.click('#chip-trip');
   await page.selectOption('#trip-dest', 'mau');
   await page.click('#trip-go');
@@ -925,8 +958,9 @@ test('Muzaffarpur trip: bundled Mau route offline, destination listed, chargers 
   await page.reload();
   await ready(page);
   await page.click('#btn-locate');
-  await page.waitForSelector('#nearest-card .tag');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
   await context.setOffline(true);
+  await openFilters(page);
   await page.click('#chip-trip');
   const opts = await page.locator('#trip-dest option').allTextContents();
   expect(opts.some((t) => /Muzaffarpur/.test(t))).toBe(true);
@@ -945,4 +979,203 @@ test('Muzaffarpur trip: bundled Mau route offline, destination listed, chargers 
   expect(n).toBeGreaterThan(0);
   await page.screenshot({ path: SHOTS + '/21-trip-muzaffarpur.png' });
   await context.setOffline(false);
+});
+
+// ---------- max-map UI ----------
+test('phone: peek bar by default and after locating, tap/swipe to expand, tap map to collapse', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  const vp = page.viewportSize();
+  await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
+  await expect(page.locator('#peek')).toBeVisible();
+  await expect(page.locator('#nearby-list')).toBeHidden();
+  await expect(page.locator('#legend')).toHaveCount(1);
+  await expect(page.locator('#sheet #legend')).toHaveCount(0);
+  // compact top row: round app icon + Filters + full-screen; no big title card, no chip row on the map
+  await expect(page.locator('#btn-manage img')).toBeVisible();
+  await expect(page.locator('#btn-filters')).toBeVisible();
+  await expect(page.locator('#btn-full')).toBeVisible();
+  await expect(page.locator('#topbar h1')).toHaveCount(0);
+  await expect(page.locator('#btn-offline')).toBeHidden();
+
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await page.waitForTimeout(1800); await ready(page);
+  await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
+  const peek = await page.locator('#peek-text').textContent();
+  console.log('peek:', peek);
+  expect(peek).toMatch(/^Nearest:.+·\s*~?\d/);
+  const dir = page.locator('#peek-acts .act.dir');
+  await expect(dir).toBeVisible();
+  const nid = await page.evaluate(() => window.__pev.nearest.id);
+  expect(await dir.getAttribute('href')).toBe(await page.evaluate((id) => { const c = window.__pev.byId[id]; return 'https://www.google.com/maps/dir/?api=1&destination=' + c.lat + ',' + c.lon; }, nid));
+  const sb = await page.locator('#sheet').boundingBox();
+  console.log('peek bar height', Math.round(sb.height));
+  expect(sb.height).toBeLessThan(80);
+  for (const sel of ['#peek-main', '#peek-acts .act.dir', '#btn-manage', '#btn-filters', '#btn-full', '#btn-locate']) {
+    const b = await page.locator(sel).boundingBox();
+    expect(b.height, sel).toBeGreaterThanOrEqual(40);
+  }
+  await page.screenshot({ path: SHOTS + '/22-phone-default-peek.png' });
+
+  // tap peek -> expanded list with the full nearest card
+  await page.click('#peek-main');
+  await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
+  await expect(page.locator('#nearby-list')).toBeVisible();
+  await expect(page.locator('#nearest-card')).toBeVisible();
+  await expect(page.locator('#peek')).toBeHidden();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: SHOTS + '/23-phone-expanded-list.png' });
+  // swipe down on the handle collapses
+  const hb = await page.locator('#sheet-handle').boundingBox();
+  await page.evaluate(([x, y]) => {
+    const el = document.querySelector('#sheet');
+    const mk = (type, cy) => new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : [new Touch({ identifier: 1, target: el, clientX: x, clientY: cy })], changedTouches: [new Touch({ identifier: 1, target: el, clientX: x, clientY: cy })] });
+    el.dispatchEvent(mk('touchstart', y)); el.dispatchEvent(mk('touchend', y + 80));
+  }, [hb.x + hb.width / 2, hb.y + hb.height / 2]);
+  await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
+  // swipe up on the peek expands
+  const pb = await page.locator('#peek-main').boundingBox();
+  await page.evaluate(([x, y]) => {
+    const el = document.querySelector('#sheet');
+    const mk = (type, cy) => new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : [new Touch({ identifier: 1, target: el, clientX: x, clientY: cy })], changedTouches: [new Touch({ identifier: 1, target: el, clientX: x, clientY: cy })] });
+    el.dispatchEvent(mk('touchstart', y)); el.dispatchEvent(mk('touchend', y - 80));
+  }, [pb.x + pb.width / 2, pb.y + pb.height / 2]);
+  await expect(page.locator('#sheet')).not.toHaveClass(/collapsed/);
+  await page.touchscreen.tap(vp.width / 2 - 40, 220);
+  await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
+});
+
+test('trip mode: peek bar shows the trip summary', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await openFilters(page);
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'varanasi');
+  await page.click('#trip-go');
+  await expect(page.locator('#tripbar')).toBeVisible();
+  await expect(page.locator('#sheet')).toHaveClass(/collapsed/);
+  await expect(page.locator('#peek-text')).toContainText('Trip:');
+  await expect(page.locator('#peek-text')).toContainText('Varanasi');
+  console.log('trip peek:', await page.locator('#peek-text').textContent());
+  await page.click('#peek-main');
+  await expect(page.locator('#nearby-list')).toBeVisible();
+  await page.click('#tripbar-clear');
+  await expect(page.locator('#peek-text')).toContainText('Nearest:');
+});
+
+test('Filters menu: operator and highways toggles, badge, Trip picker', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await expect(page.locator('#filters')).toBeHidden();
+  await expect(page.locator('#filters-badge')).toBeHidden();
+  await page.click('#btn-filters');
+  await expect(page.locator('#filters')).toBeVisible();
+  for (const sel of ['#opbar [data-op="jio"]', '#opbar [data-op="tata"]', '#chip-highways', '#chip-trip']) await expect(page.locator(sel)).toBeVisible();
+  await page.screenshot({ path: SHOTS + '/24-phone-filters-open.png' });
+  await page.click('#opbar [data-op="jio"]');
+  await expect(page.locator('#filters-badge')).toHaveText('1');
+  await page.click('#chip-highways');
+  await expect(page.locator('#filters-badge')).toHaveText('2');
+  expect(await page.evaluate(() => window.__pev.map.getLayoutProperty('highlight-line', 'visibility'))).toBe('none');
+  await page.click('#opbar [data-op="jio"]');
+  await page.click('#chip-highways');
+  await expect(page.locator('#filters-badge')).toBeHidden();
+  // trip picker from the menu closes the menu
+  await page.click('#chip-trip');
+  await expect(page.locator('#filters')).toBeHidden();
+  await expect(page.locator('#trip-panel')).toBeVisible();
+  await page.click('#trip-close');
+  // tapping outside closes the menu
+  await page.click('#btn-filters');
+  await expect(page.locator('#filters')).toBeVisible();
+  await page.touchscreen.tap(30, 420);
+  await expect(page.locator('#filters')).toBeHidden();
+});
+
+test('full-screen map hides the UI except locate, zoom and exit; charger popup still works; not remembered', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+  await page.click('#btn-full');
+  await expect(page.locator('body')).toHaveClass(/fs/);
+  for (const sel of ['#btn-manage', '#btn-filters', '#sheet']) await expect(page.locator(sel)).toBeHidden();
+  await expect(page.locator('#btn-locate')).toBeVisible();
+  await expect(page.locator('.maplibregl-ctrl-zoom-in')).toBeVisible();
+  await expect(page.locator('#btn-full')).toBeVisible();
+  await expect(page.locator('#btn-full')).toHaveAttribute('aria-pressed', 'true');
+  // tap a charger -> popup with actions
+  const pt = await page.evaluate(() => {
+    const m = window.__pev.map; const c = window.__pev.byId[window.__pev.nearest.id];
+    m.jumpTo({ center: [c.lon, c.lat], zoom: 13 });
+    const p = m.project([c.lon, c.lat]); return { x: p.x, y: p.y };
+  });
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(pt.x, pt.y);
+  await page.waitForSelector('.maplibregl-popup .acts');
+  await page.screenshot({ path: SHOTS + '/25-phone-fullscreen.png' });
+  await page.click('#btn-full');
+  await expect(page.locator('body')).not.toHaveClass(/fs/);
+  await expect(page.locator('#sheet')).toBeVisible();
+  await expect(page.locator('#btn-filters')).toBeVisible();
+  await page.click('#btn-full');
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('body')).not.toHaveClass(/fs/);
+  await expect(page.locator('#sheet')).toBeVisible();
+});
+
+test('legend lives in the settings panel and is shown briefly only on first launch', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await expect(page.locator('#legend-intro')).toBeVisible();
+  await expect(page.locator('#legend-intro')).toContainText('Car DC fast charger');
+  await expect(page.locator('#legend-intro')).toContainText('divided highways');
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#legend-intro')).toBeHidden();
+  await expect(page.locator('#legend')).toBeHidden();
+  await page.click('#btn-manage');
+  await expect(page.locator('#manage #legend')).toBeVisible();
+  await expect(page.locator('#manage #legend')).toContainText('Nearest');
+  await expect(page.locator('#count-label')).toContainText(/of \d+ chargers shown/);
+  await expect(page.locator('#btn-offline')).toBeVisible();
+});
+
+test.describe('desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  test('desktop: side panel folds to a thin strip, state remembered', async ({ page }) => {
+    await page.goto('./');
+    await ready(page);
+    await page.reload(); // second load: no first-launch legend overlay
+    await ready(page);
+    await page.click('#btn-locate');
+    await page.waitForSelector('#nearest-card .tag', { state: 'attached' });
+    await expect(page.locator('#nearby-list')).toBeVisible();
+    await expect(page.locator('#panel-fold')).toBeVisible();
+    const w0 = (await page.locator('#sheet').boundingBox()).width;
+    await page.screenshot({ path: SHOTS + '/27-desktop-panel-unfolded.png' });
+    await page.click('#panel-fold');
+    await expect(page.locator('body')).toHaveClass(/panel-folded/);
+    await page.waitForTimeout(300);
+    const fb = await page.locator('#sheet').boundingBox();
+    console.log('desktop panel width', w0, '-> folded', fb.width, fb.height);
+    expect(fb.width).toBeLessThan(64);
+    await expect(page.locator('#nearby-list')).toBeHidden();
+    await expect(page.locator('#panel-fold')).toBeVisible();
+    await page.screenshot({ path: SHOTS + '/26-desktop-panel-folded.png' });
+    await page.reload();
+    await ready(page);
+    await expect(page.locator('body')).toHaveClass(/panel-folded/);
+    await page.click('#panel-fold');
+    await expect(page.locator('body')).not.toHaveClass(/panel-folded/);
+    await expect(page.locator('#nearby-list')).toBeVisible();
+    expect((await page.locator('#sheet').boundingBox()).width).toBeGreaterThan(300);
+    await page.reload();
+    await ready(page);
+    await expect(page.locator('body')).not.toHaveClass(/panel-folded/);
+  });
 });
