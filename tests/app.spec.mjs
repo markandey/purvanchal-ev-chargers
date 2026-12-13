@@ -562,7 +562,7 @@ test('trip: online route from current location, corridor filter, order, buffer, 
   await page.waitForSelector('#nearest-card .tag');
   await page.click('#chip-trip');
   await expect(page.locator('#trip-panel')).toBeVisible();
-  expect(await page.locator('#trip-dest option').count()).toBe(11);
+  expect(await page.locator('#trip-dest option').count()).toBe(13);
   await page.selectOption('#trip-dest', 'varanasi');
   await page.click('#trip-go');
   await expect(page.locator('#tripbar')).toBeVisible();
@@ -634,5 +634,167 @@ test('trip offline: uses the saved Mau route and says so', async ({ page, contex
   expect(drawn).toBe(bundled);
   expect(n).toBeGreaterThan(0);
   await page.screenshot({ path: SHOTS + '/16-trip-offline.png' });
+  await context.setOffline(false);
+});
+
+const overlapInfo = (page) => page.evaluate(() => {
+  const rect = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+  const ov = (a, c) => a.l < c.r - 0.5 && c.l < a.r - 0.5 && a.t < c.b - 0.5 && c.t < a.b - 0.5;
+  const sheet = rect('#sheet'), op = rect('#opbar'), top = rect('#topbar'), tb = rect('#tripbar');
+  const tripShown = !document.querySelector('#tripbar').hidden;
+  return { chipsOverlapPanel: ov(op, sheet), headerOverlapPanel: ov(top, sheet), tripBarOverlapPanel: tripShown && ov(tb, sheet),
+    panelTop: Math.round(sheet.t), panelBottom: Math.round(sheet.b), chipsBottom: Math.round(op.b), tripBarBottom: tripShown ? Math.round(tb.b) : null,
+    vh: window.innerHeight, listScrolls: (() => { const l = document.querySelector('#nearby-list'); return l.scrollHeight > l.clientHeight + 2; })() };
+});
+
+for (const [w, h] of [[1280, 800], [1440, 900], [650, 700], [390, 844]]) {
+  test('no overlap between chip row and panel at ' + w + 'x' + h, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('./');
+    await ready(page);
+    await page.click('#btn-locate');
+    await page.waitForSelector('#nearest-card .tag');
+    if (w < 800) { await page.click('#btn-list'); await page.waitForTimeout(500); }
+    await page.waitForTimeout(500);
+    let m = await overlapInfo(page);
+    console.log(w + 'x' + h, 'normal', JSON.stringify(m));
+    expect(m.chipsOverlapPanel).toBe(false);
+    expect(m.headerOverlapPanel).toBe(false);
+    expect(m.panelBottom).toBeLessThanOrEqual(h);
+    if (w >= 800) expect(m.panelTop).toBeGreaterThanOrEqual(m.chipsBottom);
+    await page.screenshot({ path: SHOTS + '/17-layout-' + w + 'x' + h + '.png' });
+    // chips wrapped / hidden state and trip bar
+    await page.click('#opbar [data-op="jio"]');
+    await page.click('#chip-trip');
+    await page.selectOption('#trip-dest', 'varanasi');
+    await page.click('#trip-go');
+    await expect(page.locator('#tripbar')).toBeVisible();
+    await page.waitForTimeout(1200);
+    if (w < 800 && await page.evaluate(() => document.querySelector('#sheet').classList.contains('collapsed'))) await page.click('#btn-list');
+    await page.waitForTimeout(500);
+    m = await overlapInfo(page);
+    console.log(w + 'x' + h, 'trip', JSON.stringify(m));
+    expect(m.chipsOverlapPanel).toBe(false);
+    expect(m.tripBarOverlapPanel).toBe(false);
+    expect(m.panelBottom).toBeLessThanOrEqual(h);
+  });
+}
+
+test('sheet handle has no focus outline after mouse click, keyboard focus stays visible', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  await page.click('#sheet-handle');
+  const mouse = await page.evaluate(() => { const h = document.querySelector('#sheet-handle'); return { fv: h.matches(':focus-visible'), outline: getComputedStyle(h).outlineStyle }; });
+  console.log('after mouse click', JSON.stringify(mouse));
+  expect(mouse.outline === 'none' || !mouse.fv).toBe(true);
+  await page.evaluate(() => document.querySelector('#sheet-handle').blur());
+  // keyboard: tab until the handle is focused
+  let kb = null;
+  for (let i = 0; i < 30 && !(kb && kb.focused); i++) {
+    await page.keyboard.press('Tab');
+    kb = await page.evaluate(() => { const h = document.querySelector('#sheet-handle'); return { focused: document.activeElement === h, fv: h.matches(':focus-visible'), outline: getComputedStyle(h).outlineStyle }; });
+  }
+  console.log('keyboard focus', JSON.stringify(kb));
+  expect(kb.focused).toBe(true);
+  expect(kb.fv).toBe(true);
+  expect(kb.outline).not.toBe('none');
+});
+
+test('charger popup near the top of the screen is moved clear of the chip row', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  // put a charger just below the chip row
+  const target = await page.evaluate(() => {
+    const m = window.__pev.map;
+    const chips = document.querySelector('#opbar').getBoundingClientRect();
+    const c = window.__pev.chargers.find((x) => /Kopaganj/.test(x.name)) || window.__pev.chargers[0];
+    m.jumpTo({ center: [c.lon, c.lat], zoom: 13 });
+    const p = m.project([c.lon, c.lat]);
+    m.panBy([0, p.y - (chips.bottom + 40)], { duration: 0 });
+    const q = m.project([c.lon, c.lat]);
+    return { id: c.id, x: q.x, y: q.y, chipsBottom: chips.bottom };
+  });
+  await page.waitForTimeout(800);
+  await page.mouse.click(target.x, target.y);
+  await page.waitForSelector('.maplibregl-popup');
+  await page.waitForTimeout(1200);
+  const res = await page.evaluate(() => {
+    const p = document.querySelector('.maplibregl-popup').getBoundingClientRect();
+    let limit = 0;
+    for (const sel of ['#topbar .brand', '#opbar']) document.querySelectorAll(sel).forEach((c) => { limit = Math.max(limit, c.getBoundingClientRect().bottom); });
+    return { popupTop: Math.round(p.top), chromeBottom: Math.round(limit) };
+  });
+  console.log('popup', JSON.stringify(res), 'charger y before click', Math.round(target.y));
+  expect(res.popupTop).toBeGreaterThanOrEqual(res.chromeBottom);
+  await page.screenshot({ path: SHOTS + '/18-popup-clear-of-chips.png' });
+});
+
+test('trip destinations include Mau (home) and Varanasi Airport; airport has a bundled route', async ({ page }) => {
+  await page.goto('./');
+  await ready(page);
+  const data = await (await page.request.get('data/trip-routes.json')).json();
+  const air = data.destinations.find((d) => d.key === 'varanasi-airport');
+  expect(air).toBeTruthy();
+  expect(air.coordinates.length).toBeGreaterThan(20);
+  expect(Math.abs(air.dest[0] - 82.8593)).toBeLessThan(0.001);
+  expect(data.destinations.some((d) => d.key === 'mau')).toBe(true);
+  await page.click('#chip-trip');
+  const opts = await page.locator('#trip-dest option').allTextContents();
+  console.log('destinations', JSON.stringify(opts));
+  expect(opts.some((t) => /Varanasi Airport/.test(t))).toBe(true);
+  expect(opts.some((t) => /Mau \(Maunath Bhanjan\)/.test(t))).toBe(true);
+  // airport offline -> bundled Mau -> airport route
+  await page.selectOption('#trip-dest', 'varanasi-airport');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Varanasi Airport');
+  expect(await page.evaluate(() => window.__pev.trip.route.coords.length)).toBe(air.coordinates.length);
+  console.log('airport trip:', await page.locator('#trip-info').textContent());
+});
+
+test('trip to Mau: online routes from current location; offline near Mau says already in Mau; offline near a town reverses saved route', async ({ page, context }) => {
+  const reqs = [];
+  await context.unroute(/router\.project-osrm\.org/);
+  await context.route(/router\.project-osrm\.org\/route\//, (route) => {
+    reqs.push(route.request().url());
+    route.fulfill({ json: { code: 'Ok', routes: [{ distance: 110000, duration: 5000, geometry: { type: 'LineString', coordinates: [[83.3732, 26.7606], [83.45, 26.3], [83.56, 25.94]] } }] } });
+  });
+  await context.route(/router\.project-osrm\.org\/table\//, (route) => route.abort());
+  await context.setGeolocation({ latitude: 26.7606, longitude: 83.3732, accuracy: 30 }); // Gorakhpur
+  await page.goto('./');
+  await ready(page);
+  await page.click('#btn-locate');
+  await page.waitForSelector('#nearest-card .tag');
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'mau');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Your location → Mau');
+  expect(reqs.length).toBe(1);
+  expect(reqs[0]).toMatch(/83\.3732\d*,26\.7606\d*;83\.560*,25\.940*/);
+  console.log('online Mau trip:', await page.locator('#trip-info').textContent());
+
+  // offline, in Gorakhpur -> reversed saved Mau -> Gorakhpur route
+  await context.setOffline(true);
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'mau');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText('Gorakhpur → Mau');
+  await expect(page.locator('#trip-info')).toContainText('offline');
+  const rev = await page.evaluate(async () => {
+    const g = (await (await fetch('data/trip-routes.json')).json()).destinations.find((d) => d.key === 'gorakhpur').coordinates;
+    const r = window.__pev.trip.route.coords;
+    return { same: r.length === g.length && JSON.stringify(r[0]) === JSON.stringify(g[g.length - 1]) && JSON.stringify(r[r.length - 1]) === JSON.stringify(g[0]) };
+  });
+  console.log('offline from Gorakhpur:', await page.locator('#trip-info').textContent(), JSON.stringify(rev));
+  expect(rev.same).toBe(true);
+  await page.screenshot({ path: SHOTS + '/19-trip-mau-offline-reversed.png' });
+
+  // offline, in Mau -> already in Mau
+  await context.setGeolocation({ latitude: 25.94, longitude: 83.56, accuracy: 30 });
+  await page.waitForTimeout(1500);
+  await page.click('#chip-trip');
+  await page.selectOption('#trip-dest', 'mau');
+  await page.click('#trip-go');
+  await expect(page.locator('#trip-info')).toContainText("You're already in Mau");
+  console.log('offline in Mau:', await page.locator('#trip-info').textContent());
   await context.setOffline(false);
 });

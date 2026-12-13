@@ -19,6 +19,7 @@ DESTS = [
     ('ghazipur', 'Ghazipur', 83.5820, 25.5840),
     ('ballia', 'Ballia', 84.1497, 25.7584),
     ('jaunpur', 'Jaunpur', 82.6837, 25.7464),
+    ('varanasi-airport', 'Varanasi Airport', 82.8593, 25.4524),
 ]
 
 def hav(a, b):

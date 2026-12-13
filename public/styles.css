@@ -112,3 +112,19 @@ body.sheet-open #fab{bottom:calc(58vh + 12px)}
 #tripbar[hidden]{display:none}
 .opchip.hw .sw{display:inline-block;width:16px;height:5px;border-radius:2px;background:#FFD400;box-shadow:0 0 0 1.5px #8a6d00;margin-right:5px;vertical-align:middle}
 .opchip.hw.off .sw{opacity:.4}
+
+/* Layout chrome height (header + chip row + trip bar) is measured in JS and stored in --chrome-b. */
+:root{--chrome-b:130px}
+#sheet{max-height:calc(100dvh - var(--chrome-b) - 8px)}
+@media (min-width:800px){
+  #sheet,#sheet.collapsed{top:calc(var(--chrome-b) + 10px);bottom:12px;max-height:none;height:auto}
+  #sheet.collapsed{bottom:auto}
+}
+#sheet-handle:focus{outline:none}
+#sheet-handle:focus-visible{outline:2px solid #93c5fd;outline-offset:-2px;border-radius:8px}
+#sheet-toggle:focus{outline:none}
+#sheet-toggle:focus-visible{outline:2px solid #93c5fd;outline-offset:1px}
+@media (min-width:800px){
+  #sheet,#sheet.collapsed{max-height:calc(100dvh - var(--chrome-b) - 22px);overflow:hidden}
+  #nearby-list{min-height:0}
+}

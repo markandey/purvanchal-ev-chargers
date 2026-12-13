@@ -171,6 +171,7 @@
       if (popup) popup.remove();
       popup = new maplibregl.Popup({ offset: 6, closeButton: true, maxWidth: '240px' }).setLngLat(e.lngLat)
         .setHTML('<div class="pop"><b>' + esc(label) + '</b><div class="kv muted small">Highlighted highway · © OpenStreetMap</div></div>').addTo(map);
+      keepPopupClear(popup);
     });
   }
 
@@ -253,18 +254,19 @@
   function drawTripRoute() {
     const src = map.getSource('trip');
     if (!src) return;
-    src.setData(trip.route ? { type: 'Feature', geometry: { type: 'LineString', coordinates: trip.route.coords }, properties: {} } : empty);
+    src.setData(trip.route && trip.route.coords && trip.route.coords.length >= 2 ? { type: 'Feature', geometry: { type: 'LineString', coordinates: trip.route.coords }, properties: {} } : empty);
   }
   function renderTripBar() {
     const bar = $('#tripbar'); if (!bar) return;
     bar.hidden = !trip.dest;
+    layoutTopChrome();
     const chip = $('#chip-trip');
     if (chip) { chip.classList.toggle('on', !!trip.dest); chip.setAttribute('aria-pressed', String(!!trip.dest)); }
     if (!trip.dest) return;
     const r = trip.route;
-    let txt = trip.loading ? 'Getting route…' : !r ? 'Route unavailable' :
+    let txt = trip.loading ? 'Getting route…' : !r ? 'Route unavailable' : r.arrived ? "You're already in Mau" :
       r.from + ' → ' + trip.dest.name + ' · ' + Math.round(r.km) + ' km' + (r.min ? ' · ' + fmtMin(r.min * 60) : '') + ' · ' + (trip._n || 0) + ' chargers within ' + trip.buffer + ' km';
-    if (r && r.note) txt += ' · ' + r.note;
+    if (r && r.note && !r.arrived) txt += ' · ' + r.note;
     $('#trip-info').textContent = txt;
     document.querySelectorAll('#tripbar [data-buf]').forEach((b) => b.classList.toggle('sel', +b.dataset.buf === trip.buffer));
   }
@@ -280,6 +282,31 @@
       return d.routes[0];
     } catch (e) { return null; } finally { clearTimeout(t); }
   }
+  // Trip to Mau (return home). Online: OSRM from the current location. Offline: reverse the saved Mau -> town route
+  // when you are near one of the saved towns, otherwise a straight line to Mau with a note.
+  async function mauRoute(data, online) {
+    const here = state.me ? [state.me.lon, state.me.lat] : null;
+    const dMau = here ? hav(here[1], here[0], MAU[1], MAU[0]) : 0;
+    if (!here || dMau <= 3) return { coords: [], km: 0, min: 0, from: here ? 'Your location' : 'Mau', arrived: true, note: "You're already in Mau" };
+    if (online) {
+      const r = await osrmRoute(here, MAU);
+      if (r) return { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: 'Your location', bundled: false };
+    }
+    let best = null, bd = Infinity;
+    for (const d of data.destinations) {
+      if (d.key === 'mau' || !d.coordinates || d.coordinates.length < 2) continue;
+      const dd = hav(here[1], here[0], d.dest[1], d.dest[0]);
+      if (dd < bd) { bd = dd; best = d; }
+    }
+    const why = online ? 'routing unavailable' : 'offline';
+    if (best && bd <= 15) {
+      return { coords: best.coordinates.slice().reverse(), km: best.km, min: best.min, from: best.name, bundled: true,
+        note: 'saved ' + best.name + ' → Mau route (' + why + ')' + (bd > 2 ? '; starts in ' + best.name + ', ~' + Math.round(bd) + ' km from you' : '') };
+    }
+    return { coords: [here, MAU], km: dMau, min: 0, from: 'Your location', straight: true,
+      note: 'straight line to Mau (' + why + '), not a road route' };
+  }
+
   async function setTrip(key) {
     const data = await loadTripRoutes();
     const dest = data && data.destinations.find((d) => d.key === key);
@@ -290,13 +317,18 @@
     const bundled = () => ({ coords: dest.coordinates, km: dest.km, min: dest.min, from: 'Mau', bundled: true });
     let route = null;
     const online = navigator.onLine;
+    if (dest.key === 'mau') {
+      route = await mauRoute(data, online);
+      if (seq !== trip.seq) return;
+    } else {
     if (online) {
       const start = state.me ? [state.me.lon, state.me.lat] : MAU;
       const r = await osrmRoute(start, dest.dest);
       if (seq !== trip.seq) return;
       if (r) route = { coords: r.geometry.coordinates, km: r.distance / 1000, min: r.duration / 60, from: state.me ? 'Your location' : 'Mau', bundled: false };
     }
-    if (!route) {
+    }
+    if (!route && dest.key !== 'mau') {
       route = bundled();
       const away = state.me && hav(state.me.lat, state.me.lon, 25.94, 83.56) > 2;
       route.note = (online ? 'saved Mau route (routing unavailable)' : 'saved Mau route (offline)') + (away ? '; starts from Mau, not your location' : '');
@@ -307,8 +339,10 @@
     refreshMapData();
     // fit route in view above the sheet
     try {
+      if (route.coords.length >= 2) {
       const b = route.coords.reduce((bb, c) => [Math.min(bb[0], c[0]), Math.min(bb[1], c[1]), Math.max(bb[2], c[0]), Math.max(bb[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]);
       map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: viewPad(20), duration: 600 });
+      }
     } catch (e) {}
     setSheet(true);
   }
@@ -322,7 +356,7 @@
     const data = await loadTripRoutes();
     const sel = $('#trip-dest');
     if (data && sel.options.length <= 1) {
-      for (const d of data.destinations) { const o = document.createElement('option'); o.value = d.key; o.textContent = d.name + ' (' + Math.round(d.km) + ' km from Mau)'; sel.appendChild(o); }
+      for (const d of data.destinations) { const o = document.createElement('option'); o.value = d.key; o.textContent = d.key === 'mau' ? d.name + ' (home)' : d.name + ' (' + Math.round(d.km) + ' km from Mau)'; sel.appendChild(o); }
     }
     $('#trip-from').textContent = state.me ? 'From your current location when online (saved routes start at Mau and are used offline).' : 'From Mau (tap ◎ first to start from your location when online).';
     if (trip.dest) sel.value = trip.dest.key;
@@ -412,8 +446,24 @@
       '<button class="btn" data-hide="' + esc(c.id) + '">Hide this charger</button></div>';
     if (popup) popup.remove();
     popup = new maplibregl.Popup({ offset: 12, maxWidth: '290px' }).setLngLat([c.lon, c.lat]).setHTML(html).addTo(map);
+    keepPopupClear(popup);
     const b = popup.getElement().querySelector('[data-hide]');
     b.addEventListener('click', () => { setHidden(c.id, true); popup.remove(); toast('Hidden. Restore it in ⚙ Manage.'); });
+  }
+
+  // Keep a popup that opens near the top of the screen from sliding under the header, chip row or trip bar.
+  function keepPopupClear(pp) {
+    if (!pp) return;
+    requestAnimationFrame(() => setTimeout(() => {
+      const el = pp.getElement && pp.getElement(); if (!el || !el.isConnected) return;
+      let limit = 0;
+      for (const sel of ['#topbar .brand', '#topbar .chip', '#opbar', '#tripbar']) {
+        document.querySelectorAll(sel).forEach((c) => { if (c.offsetParent === null && c.id !== 'tripbar') return; const r = c.getBoundingClientRect(); if (r.height && getComputedStyle(c).display !== 'none') limit = Math.max(limit, r.bottom); });
+      }
+      limit += 8;
+      const r = el.getBoundingClientRect();
+      if (r.top < limit) map.panBy([0, r.top - limit], { duration: 300 });
+    }, 0));
   }
 
   // ---------- sheet (nearby list) collapse / expand ----------
@@ -750,14 +800,29 @@
     });
     if (window.ResizeObserver) new ResizeObserver(layoutChrome).observe($('#sheet'));
     if (window.ResizeObserver) new ResizeObserver(layoutTripbar).observe($('#opbar'));
+    if (window.ResizeObserver) { const ro = new ResizeObserver(layoutTopChrome); ro.observe($('#opbar')); ro.observe($('#topbar')); ro.observe($('#tripbar')); }
+    window.addEventListener('resize', layoutTopChrome);
+    layoutTopChrome();
     window.addEventListener('resize', layoutChrome);
     window.addEventListener('orientationchange', () => setTimeout(layoutChrome, 300));
     setSheet(false);
   }
 
+  // Bottom edge of the top chrome (header, chip row, trip bar when shown), used to keep the side panel / sheet below it.
+  function layoutTopChrome() {
+    let bottom = 0;
+    for (const sel of ['#topbar .brand', '#topbar .chip', '#opbar']) {
+      document.querySelectorAll(sel).forEach((el) => { const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom); });
+    }
+    const tb = $('#tripbar');
+    if (tb && !tb.hidden) bottom = Math.max(bottom, tb.getBoundingClientRect().bottom);
+    if (bottom > 0) document.documentElement.style.setProperty('--chrome-b', Math.round(bottom) + 'px');
+    layoutChrome();
+  }
   function layoutTripbar() {
     const ob = $('#opbar'), tb = $('#tripbar');
     if (ob && tb) tb.style.top = Math.round(ob.getBoundingClientRect().bottom + 6) + 'px';
+    layoutTopChrome();
   }
 
   // ---------- app updates (service worker) ----------
